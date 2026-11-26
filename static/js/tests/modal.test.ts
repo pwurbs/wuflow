@@ -165,7 +165,7 @@ async function openAndCloseOtherIssue() {
 // with the sent fields as the saved issue. It may be called before the save is sent.
 function answerByHand() {
   const { promise: etag, resolve: answer } = Promise.withResolvers<string>();
-  const save = async (_projectId: number, sent: IssueWrite & { id: number }): Promise<UpdateIssueResult> =>
+  const save = async (sent: IssueWrite & { id: number }): Promise<UpdateIssueResult> =>
     ({ issue: savedIssue(sent), etag: await etag, conflict: false });
   return { save, answer: (value: string) => answer(value) };
 }
@@ -194,7 +194,7 @@ function setupModalFixture(rerender = vi.fn(), routing: ModalRouting | null = nu
   vi.mocked(api.fetchLabelsByProject).mockResolvedValue([makeLabel({ id: 1, name: 'Bug' }), makeLabel({ id: 2, name: 'Feature' })]);
   vi.mocked(api.fetchUsers).mockResolvedValue([makeUser({ id: 1, first_name: 'Test', last_name: 'User', active: true })]);
   vi.mocked(api.fetchProjects).mockResolvedValue([makeProject({ id: 1, name: 'default' })]);
-  vi.mocked(api.updateIssue).mockImplementation(async (_projectId, sent) => ({ issue: savedIssue(sent), etag: '"updated-etag"', conflict: false }));
+  vi.mocked(api.updateIssue).mockImplementation(async (sent) => ({ issue: savedIssue(sent), etag: '"updated-etag"', conflict: false }));
   state.currentIssue = null;
   state.currentUser = makeUser({ id: 100, role: 'admin' });
   // As after refreshApp: project 1 (the default issue's) is selected and its options cached.
@@ -325,7 +325,7 @@ describe('Modal Component', () => {
 
     await new Promise(process.nextTick);
 
-    expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({
+    expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({
       id: 1,
       status: 'Done'
     }), expect.any(String));
@@ -346,7 +346,7 @@ describe('Modal Component', () => {
 
     await new Promise(process.nextTick);
 
-    expect(api.createTask).toHaveBeenCalledWith(7, 1, expect.objectContaining({
+    expect(api.createTask).toHaveBeenCalledWith(1, expect.objectContaining({
       title: 'Subtask 1',
       issue_id: 1
     }));
@@ -387,7 +387,7 @@ describe('Modal Component', () => {
     await new Promise(process.nextTick);
 
     expect(utils.promptAdminPasswordConfirmation).toHaveBeenCalled();
-    expect(api.deleteIssue).toHaveBeenCalledWith(1, 99, 'AdminPass123!');
+    expect(api.deleteIssue).toHaveBeenCalledWith(99, 'AdminPass123!');
     expect(byId('issue-modal').classList.contains('hidden')).toBe(true);
   });
 
@@ -401,7 +401,7 @@ describe('Modal Component', () => {
     await new Promise(process.nextTick);
 
     expect(utils.showConfirm).toHaveBeenCalled();
-    expect(api.archiveIssue).toHaveBeenCalledWith(1, 100);
+    expect(api.archiveIssue).toHaveBeenCalledWith(100);
     expect(utils.showNotification).toHaveBeenCalledWith('Issue archived');
     expect(byId('issue-modal').classList.contains('hidden')).toBe(true);
   });
@@ -430,8 +430,8 @@ describe('Modal Component', () => {
     await new Promise(process.nextTick);
     await new Promise(process.nextTick);
 
-    expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({ id: 100, priority: 'High' }), expect.any(String));
-    expect(api[apiFn]).toHaveBeenCalledWith(1, 100);
+    expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({ id: 100, priority: 'High' }), expect.any(String));
+    expect(api[apiFn]).toHaveBeenCalledWith(100);
     expect(byId('issue-modal').classList.contains('hidden')).toBe(true);
   });
 
@@ -504,7 +504,7 @@ describe('Modal Component', () => {
 
     await new Promise(process.nextTick);
 
-    expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({
+    expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({
       title: 'New Title'
     }), expect.any(String));
     expect(titleInput.classList.contains('inline-editing')).toBe(false);
@@ -796,7 +796,7 @@ describe('Modal Component', () => {
       await new Promise(process.nextTick);
 
       expect(utils.showConfirm).toHaveBeenCalled();
-      expect(api.unarchiveIssue).toHaveBeenCalledWith(1, 101);
+      expect(api.unarchiveIssue).toHaveBeenCalledWith(101);
       expect(utils.showNotification).toHaveBeenCalledWith('Issue unarchived');
       expect(byId('issue-modal').classList.contains('hidden')).toBe(true);
     });
@@ -978,7 +978,7 @@ describe('Modal Component', () => {
 
       await new Promise(process.nextTick);
 
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({
         id: 1,
         priority: 'High'
       }), expect.any(String));
@@ -995,7 +995,7 @@ describe('Modal Component', () => {
       vi.mocked(api.updateIssue).mockClear();
       vi.mocked(api.updateIssue)
         .mockImplementationOnce(answerFirst.save)
-        .mockImplementationOnce(async (_projectId, sent) => ({ issue: savedIssue(sent), etag: '"etag-3"', conflict: false }));
+        .mockImplementationOnce(async (sent) => ({ issue: savedIssue(sent), etag: '"etag-3"', conflict: false }));
 
       const prioritySelect = byId('priority', HTMLInputElement);
       prioritySelect.value = 'High';
@@ -1009,8 +1009,7 @@ describe('Modal Component', () => {
       answerFirst.answer('"etag-2"');
       await flush();
       expect(api.updateIssue).toHaveBeenCalledTimes(2);
-      expect(api.updateIssue).toHaveBeenLastCalledWith(1,
-        expect.objectContaining({ priority: 'High', status: 'Done' }), '"etag-2"');
+      expect(api.updateIssue).toHaveBeenLastCalledWith(expect.objectContaining({ priority: 'High', status: 'Done' }), '"etag-2"');
       expect(utils.showConfirm).not.toHaveBeenCalled();
       expect(state.currentIssue).toMatchObject({ priority: 'High', status: 'Done' });
     });
@@ -1031,8 +1030,7 @@ describe('Modal Component', () => {
       answerFirst.answer('"etag-2"');
       await flush();
 
-      expect(api.updateIssue).toHaveBeenLastCalledWith(1,
-        expect.objectContaining({ planned_dates: ['2025-05-20', '2025-05-21'] }), '"etag-2"');
+      expect(api.updateIssue).toHaveBeenLastCalledWith(expect.objectContaining({ planned_dates: ['2025-05-20', '2025-05-21'] }), '"etag-2"');
       expect(state.currentIssue?.planned_dates).toEqual(['2025-05-20', '2025-05-21']);
     });
 
@@ -1070,7 +1068,7 @@ describe('Modal Component', () => {
 
       await new Promise(process.nextTick);
 
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({
         id: 1,
         planned_dates: ['2025-01-01']
       }), expect.any(String));
@@ -1131,7 +1129,7 @@ describe('Modal Component', () => {
 
       await new Promise(process.nextTick);
 
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({
         id: 1,
         deadline: '2025-12-31'
       }), expect.any(String));
@@ -1146,7 +1144,7 @@ describe('Modal Component', () => {
 
       await new Promise(process.nextTick);
 
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({
         id: 1,
         deadline: null
       }), expect.any(String));
@@ -1167,7 +1165,7 @@ describe('Modal Component', () => {
 
       // The server answers with the sent fields, plus the given ones it fills in itself.
       const answerSave = (filledIn: Partial<Issue> = {}) => {
-        vi.mocked(api.updateIssue).mockImplementationOnce(async (_projectId, sent) => (
+        vi.mocked(api.updateIssue).mockImplementationOnce(async (sent) => (
           { issue: { ...savedIssue(sent), ...filledIn }, etag: '"e2"', conflict: false }
         ));
       };
@@ -1237,7 +1235,7 @@ describe('Modal Component', () => {
 
       await new Promise(process.nextTick);
 
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({
         id: 1,
         label: { id: 2 }
       }), expect.any(String));
@@ -1445,7 +1443,7 @@ describe('Modal Component', () => {
 
       await new Promise(process.nextTick);
 
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({
         title: 'Saved Title'
       }), expect.any(String));
       expect(titleInput.readOnly).toBe(true);
@@ -1465,7 +1463,7 @@ describe('Modal Component', () => {
       await new Promise(process.nextTick);
 
       expect(utils.showConfirm).not.toHaveBeenCalled();
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({
         title: 'Changed'
       }), expect.any(String));
     });
@@ -1528,7 +1526,7 @@ describe('Modal Component', () => {
       expect(utils.showConfirm).toHaveBeenCalled();
 
       await new Promise(process.nextTick);
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({
         description: 'Changed Desc'
       }), expect.any(String));
     });
@@ -1608,7 +1606,7 @@ describe('Modal Component', () => {
 
       await new Promise(process.nextTick);
 
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({
         title: 'Changed'
       }), expect.any(String));
       expect(titleInput.readOnly).toBe(true);
@@ -1723,7 +1721,7 @@ describe('Modal Component', () => {
       expect(setCurrentIssue).toHaveBeenCalledTimes(1);
       changePriority('High');
       await flush();
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({ priority: 'High' }), '"fresh-etag"');
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({ priority: 'High' }), '"fresh-etag"');
     });
 
     it('re-renders with the server copy when it is newer and the user is not editing', async () => {
@@ -1741,7 +1739,7 @@ describe('Modal Component', () => {
 
       changePriority('High');
       await flush();
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({ title: 'Changed Elsewhere' }), '"newer-etag"');
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({ title: 'Changed Elsewhere' }), '"newer-etag"');
     });
 
     it('keeps in-progress input and forces a conflict on save when a newer copy arrives during editing', async () => {
@@ -1762,7 +1760,7 @@ describe('Modal Component', () => {
 
       changePriority('High');
       await flush();
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.any(Object), '"stale"');
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.any(Object), '"stale"');
       expect(utils.showConfirm).toHaveBeenCalledWith('Conflict Detected', expect.any(String), 'Reload', 'Cancel', 'primary');
     });
 
@@ -1777,7 +1775,7 @@ describe('Modal Component', () => {
 
       load.resolve({ issue: baseIssue(), etag: '"fresh-etag"' });
       await flush();
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({ priority: 'High' }), '"fresh-etag"');
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({ priority: 'High' }), '"fresh-etag"');
     });
 
     it('forces a conflict for a save started before the revalidation replaced the issue', async () => {
@@ -1791,7 +1789,7 @@ describe('Modal Component', () => {
       load.resolve({ issue: makeIssue({ ...baseIssue(), updated_at: '2026-10-08T11:00:00Z' }), etag: '"newer-etag"' });
       await flush();
 
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.any(Object), '"stale"');
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.any(Object), '"stale"');
     });
 
     it('ignores a late response for a previously opened issue', async () => {
@@ -1850,7 +1848,7 @@ describe('Modal Component', () => {
         vi.mocked(api.fetchIssueById).mockResolvedValue({ issue: baseIssue(), etag: '"late-etag"' });
         changePriority('High');
         await flush();
-        expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({ priority: 'High' }), '"late-etag"');
+        expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({ priority: 'High' }), '"late-etag"');
 
         changePriority('Normal');
         await flush();
@@ -1880,7 +1878,7 @@ describe('Modal Component', () => {
         vi.mocked(api.fetchIssueById).mockResolvedValue({ issue: baseIssue(), etag: '"late-etag"' });
         load.reject(LOAD_ERROR);
         await flush();
-        expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({ priority: 'High' }), '"late-etag"');
+        expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({ priority: 'High' }), '"late-etag"');
       });
 
       it('forces a conflict when the repeat finds a newer version', async () => {
@@ -1893,7 +1891,7 @@ describe('Modal Component', () => {
         vi.mocked(api.fetchIssueById).mockResolvedValue({ issue: makeIssue({ ...baseIssue(), updated_at: '2026-10-08T11:00:00Z' }), etag: '"newer-etag"' });
         changePriority('High');
         await flush();
-        expect(api.updateIssue).toHaveBeenCalledWith(1, expect.any(Object), '"stale"');
+        expect(api.updateIssue).toHaveBeenCalledWith(expect.any(Object), '"stale"');
       });
 
       it('reports nothing once the modal was closed', async () => {
@@ -2021,7 +2019,7 @@ describe('Modal Component', () => {
       expect(byId('issue-modal').classList.contains('hidden')).toBe(false);
 
       // Verify fresh data was fetched and modal was updated
-      expect(api.fetchIssueById).toHaveBeenCalledWith(1, 1);
+      expect(api.fetchIssueById).toHaveBeenCalledWith(1);
       expect(utils.showNotification).toHaveBeenCalledWith('Reloaded with latest data');
     });
 
@@ -2069,7 +2067,7 @@ describe('Modal Component', () => {
       await new Promise(process.nextTick);
 
       expect(api.updateIssue).toHaveBeenCalledTimes(2);
-      expect(vi.mocked(api.updateIssue).mock.calls[1][2]).toBe('"after-field-save"');
+      expect(vi.mocked(api.updateIssue).mock.calls[1][1]).toBe('"after-field-save"');
       expect(byId('issue-modal').classList.contains('hidden')).toBe(true);
     });
 
@@ -2125,7 +2123,7 @@ describe('Modal Component', () => {
 
       await new Promise(process.nextTick);
 
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({
         assignee_id: 1
       }), expect.any(String));
       expect(api.fetchIssueById).toHaveBeenCalled();
@@ -2243,7 +2241,7 @@ describe('Modal Component', () => {
 
       // One request carrying the whole new order, not one PUT per task
       expect(api.updateTaskPositions).toHaveBeenCalledTimes(1);
-      expect(api.updateTaskPositions).toHaveBeenCalledWith(7, 1, [{ id: 102, position: 0 }, { id: 101, position: 1 }]);
+      expect(api.updateTaskPositions).toHaveBeenCalledWith(1, [{ id: 102, position: 0 }, { id: 101, position: 1 }]);
       expect(state.currentIssue?.tasks?.[0].id).toBe(102);
     });
 
@@ -2683,7 +2681,7 @@ describe('Modal Component', () => {
       key(editor, 'Enter', { metaKey: true });
       await flush();
 
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({ description: 'New' }), expect.any(String));
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({ description: 'New' }), expect.any(String));
       expect(descContainer().classList.contains('inline-editing')).toBe(false);
     });
 
@@ -2770,10 +2768,10 @@ describe('Modal Component', () => {
       await openModalWithMock(makeIssue({ id: 1, title: 'T', priority: 'Normal', status: 'Todo' }));
       await flush();
       const answers: ((etag: string) => void)[] = [];
-      vi.mocked(api.updateIssue).mockImplementation((projectId, sent) => {
+      vi.mocked(api.updateIssue).mockImplementation((sent) => {
         const save = answerByHand();
         answers.push(save.answer);
-        return save.save(projectId, sent);
+        return save.save(sent);
       });
       const priority = byId('priority', HTMLInputElement);
       const priorityField = priority.closest('.form-group');
@@ -2987,7 +2985,7 @@ describe('Modal Component', () => {
       prioritySelect.value = 'High';
       prioritySelect.dispatchEvent(new Event('change'));
       await flush();
-      expect(api.updateIssue).toHaveBeenLastCalledWith(2, expect.objectContaining({ priority: 'High' }), '"moved"');
+      expect(api.updateIssue).toHaveBeenLastCalledWith(expect.objectContaining({ priority: 'High' }), '"moved"');
     });
   });
 
@@ -3364,7 +3362,7 @@ describe('Project Selector Coverage', () => {
 
     await new Promise(process.nextTick);
 
-    expect(api.moveIssue).toHaveBeenCalledWith(1, 1, 2, 'AdminPass123!');
+    expect(api.moveIssue).toHaveBeenCalledWith(1, 2, 'AdminPass123!');
     expect(state.currentIssue?.project_id).toBe(2);
   });
 
@@ -3482,7 +3480,7 @@ describe('Project Selector Coverage', () => {
     document.querySelectorAll<HTMLElement>('#project-options .custom-option')[1].click();
     await new Promise(process.nextTick);
 
-    expect(api.moveIssue).toHaveBeenCalledWith(1, 1, 2, 'AdminPass123!');
+    expect(api.moveIssue).toHaveBeenCalledWith(1, 2, 'AdminPass123!');
     expect(api.fetchReleases).toHaveBeenCalledWith(2);
     expect([...document.querySelectorAll('#release-options .custom-option')].map(o => o.textContent)).toEqual(['No Release', 'B-1.0']);
     // The board's state keeps the selected project's options.
@@ -3640,7 +3638,7 @@ describe('Project context of the issue dialog', () => {
     [...document.querySelectorAll<HTMLElement>('#label-options .custom-option')][0].click(); // No Label
     await flush();
 
-    expect(api.updateIssue).toHaveBeenCalledWith(2, expect.objectContaining({ id: 7, label: null }), '"test-etag"');
+    expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({ id: 7, label: null }), '"test-etag"');
   });
 });
 
@@ -3769,8 +3767,7 @@ describe('release-select change handler', () => {
     releaseSelect.dispatchEvent(new Event('change'));
     await new Promise(process.nextTick);
 
-    expect(api.updateIssue).toHaveBeenCalledWith(1, 
-      expect.objectContaining({ release_id: 2 }),
+    expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({ release_id: 2 }),
       expect.any(String)
     );
   });
@@ -3810,8 +3807,7 @@ describe('release-select change handler', () => {
     releaseSelect.dispatchEvent(new Event('change'));
     await new Promise(process.nextTick);
 
-    expect(api.updateIssue).toHaveBeenCalledWith(1, 
-      expect.objectContaining({ release_id: null }),
+    expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({ release_id: null }),
       expect.any(String)
     );
   });

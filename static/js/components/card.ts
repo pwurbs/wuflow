@@ -130,7 +130,7 @@ export function createCardElement(issue: Issue, isBoard = false, callbacks: Card
         {
           label: 'Copy issue link',
           action: async () => {
-            const link = new URL(routePath({ view: 'issue', projectId: issue.project_id, issueId: issue.id }), location.origin).href;
+            const link = new URL(routePath({ view: 'issue', issueId: issue.id }), location.origin).href;
             try {
               await navigator.clipboard.writeText(link);
               showNotification(`Copied the link to #${issue.id} to clipboard`, 'success');

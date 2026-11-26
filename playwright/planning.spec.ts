@@ -498,7 +498,7 @@ test.describe('Planning Panel', () => {
     // An accepted drop would send the issue PUT synchronously from the drop handler.
     const issueSaves: string[] = [];
     page.on('request', req => {
-      if (req.method() === 'PUT' && /\/api\/projects\/\d+\/issues\/\d+$/.test(req.url())) issueSaves.push(req.url());
+      if (req.method() === 'PUT' && /\/api\/issues\/\d+$/.test(req.url())) issueSaves.push(req.url());
     });
 
     // Now drag our 'Future Block Test' issue to the future box. The events are dispatched

@@ -76,7 +76,7 @@ test.describe('Backlog View', () => {
     await page.reload();
     await navigateTo(page, 'backlog');
 
-    const savedIssue = async () => (await page.request.get(`/api/projects/1/issues/${id}`)).json();
+    const savedIssue = async () => (await page.request.get(`/api/issues/${id}`)).json();
     const openCard = page.locator('#backlog-list .card', { hasText: title });
     const todoCard = page.locator('#move-to-todo-list .card', { hasText: title });
 

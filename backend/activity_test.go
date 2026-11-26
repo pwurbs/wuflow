@@ -45,7 +45,7 @@ func TestHandleCreateCommentPost(t *testing.T) {
 	_, authorID, _ := seedIssueAndUsers(t)
 
 	body, _ := json.Marshal(Comment{Body: "**Hello** world"})
-	req := ctxUser(httptest.NewRequest("POST", "/api/projects/1/issues/1/comments", bytes.NewBuffer(body)), RoleUser, authorID)
+	req := ctxUser(httptest.NewRequest("POST", "/api/issues/1/comments", bytes.NewBuffer(body)), RoleUser, authorID)
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 
@@ -76,7 +76,7 @@ func TestHandleCreateCommentLogsAuthorLookupFailure(t *testing.T) {
 	defer restore()
 
 	body, _ := json.Marshal(Comment{Body: "Hello"})
-	req := ctxUser(httptest.NewRequest("POST", "/api/projects/1/issues/1/comments", bytes.NewBuffer(body)), RoleUser, authorID)
+	req := ctxUser(httptest.NewRequest("POST", "/api/issues/1/comments", bytes.NewBuffer(body)), RoleUser, authorID)
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 
@@ -99,7 +99,7 @@ func TestHandleCreateCommentEmpty(t *testing.T) {
 	_, authorID, _ := seedIssueAndUsers(t)
 
 	body, _ := json.Marshal(Comment{Body: "   "})
-	req := ctxUser(httptest.NewRequest("POST", "/api/projects/1/issues/1/comments", bytes.NewBuffer(body)), RoleUser, authorID)
+	req := ctxUser(httptest.NewRequest("POST", "/api/issues/1/comments", bytes.NewBuffer(body)), RoleUser, authorID)
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 
@@ -114,7 +114,7 @@ func TestHandleCreateCommentTooLong(t *testing.T) {
 	_, authorID, _ := seedIssueAndUsers(t)
 
 	body, _ := json.Marshal(Comment{Body: strings.Repeat("a", MaxCommentLength+1)})
-	req := ctxUser(httptest.NewRequest("POST", "/api/projects/1/issues/1/comments", bytes.NewBuffer(body)), RoleUser, authorID)
+	req := ctxUser(httptest.NewRequest("POST", "/api/issues/1/comments", bytes.NewBuffer(body)), RoleUser, authorID)
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 
@@ -132,7 +132,7 @@ func TestHandleCreateCommentArchivedIssue(t *testing.T) {
 	CreateIssue(context.Background(), issue)
 
 	body, _ := json.Marshal(Comment{Body: "nope"})
-	req := ctxUser(httptest.NewRequest("POST", "/api/projects/1/issues/1/comments", bytes.NewBuffer(body)), RoleUser, author.ID)
+	req := ctxUser(httptest.NewRequest("POST", "/api/issues/1/comments", bytes.NewBuffer(body)), RoleUser, author.ID)
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 
@@ -156,7 +156,7 @@ func TestHandleUpdateCommentArchivedIssue(t *testing.T) {
 	}
 
 	body, _ := json.Marshal(Comment{Body: "edited"})
-	req := ctxUser(httptest.NewRequest("PUT", "/api/projects/1/issues/1/comments/1", bytes.NewBuffer(body)), RoleUser, author.ID)
+	req := ctxUser(httptest.NewRequest("PUT", "/api/issues/1/comments/1", bytes.NewBuffer(body)), RoleUser, author.ID)
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 
@@ -183,7 +183,7 @@ func TestHandleDeleteCommentArchivedIssue(t *testing.T) {
 		t.Fatalf("UpdateIssue: %v", err)
 	}
 
-	req := ctxUser(httptest.NewRequest("DELETE", "/api/projects/1/issues/1/comments/1", nil), RoleUser, author.ID)
+	req := ctxUser(httptest.NewRequest("DELETE", "/api/issues/1/comments/1", nil), RoleUser, author.ID)
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 
@@ -203,7 +203,7 @@ func TestHandleListCommentsOldestFirst(t *testing.T) {
 	CreateComment(context.Background(), &Comment{IssueID: issueID, UserID: &authorID, Body: "first"})
 	CreateComment(context.Background(), &Comment{IssueID: issueID, UserID: &authorID, Body: "second"})
 
-	req := ctxUser(httptest.NewRequest("GET", "/api/projects/1/issues/1/comments", nil), RoleUser, authorID)
+	req := ctxUser(httptest.NewRequest("GET", "/api/issues/1/comments", nil), RoleUser, authorID)
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 
@@ -225,7 +225,7 @@ func TestHandleUpdateCommentByAuthor(t *testing.T) {
 	CreateComment(context.Background(), c)
 
 	body, _ := json.Marshal(Comment{Body: "edited"})
-	req := ctxUser(httptest.NewRequest("PUT", "/api/projects/1/issues/1/comments/1", bytes.NewBuffer(body)), RoleUser, authorID)
+	req := ctxUser(httptest.NewRequest("PUT", "/api/issues/1/comments/1", bytes.NewBuffer(body)), RoleUser, authorID)
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 
@@ -247,7 +247,7 @@ func TestHandleUpdateCommentByNonAuthorForbidden(t *testing.T) {
 	CreateComment(context.Background(), c)
 
 	body, _ := json.Marshal(Comment{Body: "hijack"})
-	req := ctxUser(httptest.NewRequest("PUT", "/api/projects/1/issues/1/comments/1", bytes.NewBuffer(body)), RoleUser, otherID)
+	req := ctxUser(httptest.NewRequest("PUT", "/api/issues/1/comments/1", bytes.NewBuffer(body)), RoleUser, otherID)
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 
@@ -270,7 +270,7 @@ func TestHandleUpdateCommentByAdminAny(t *testing.T) {
 	CreateComment(context.Background(), c)
 
 	body, _ := json.Marshal(Comment{Body: "admin-edit"})
-	req := ctxUser(httptest.NewRequest("PUT", "/api/projects/1/issues/1/comments/1", bytes.NewBuffer(body)), RoleAdmin, admin.ID)
+	req := ctxUser(httptest.NewRequest("PUT", "/api/issues/1/comments/1", bytes.NewBuffer(body)), RoleAdmin, admin.ID)
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 
@@ -293,7 +293,7 @@ func TestHandleDeleteCommentByAuthorAndAdmin(t *testing.T) {
 	CreateComment(context.Background(), &Comment{IssueID: issueID, UserID: &authorID, Body: "c2"})
 
 	// Non-author regular user cannot delete → 404, comment survives.
-	req := ctxUser(httptest.NewRequest("DELETE", "/api/projects/1/issues/1/comments/1", nil), RoleUser, otherID)
+	req := ctxUser(httptest.NewRequest("DELETE", "/api/issues/1/comments/1", nil), RoleUser, otherID)
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 	if rr.Code != http.StatusNotFound {
@@ -301,7 +301,7 @@ func TestHandleDeleteCommentByAuthorAndAdmin(t *testing.T) {
 	}
 
 	// Author deletes own → 204.
-	req = ctxUser(httptest.NewRequest("DELETE", "/api/projects/1/issues/1/comments/1", nil), RoleUser, authorID)
+	req = ctxUser(httptest.NewRequest("DELETE", "/api/issues/1/comments/1", nil), RoleUser, authorID)
 	rr = httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 	if rr.Code != http.StatusNoContent {
@@ -309,7 +309,7 @@ func TestHandleDeleteCommentByAuthorAndAdmin(t *testing.T) {
 	}
 
 	// Admin deletes another user's comment → 204.
-	req = ctxUser(httptest.NewRequest("DELETE", "/api/projects/1/issues/1/comments/2", nil), RoleAdmin, admin.ID)
+	req = ctxUser(httptest.NewRequest("DELETE", "/api/issues/1/comments/2", nil), RoleAdmin, admin.ID)
 	rr = httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 	if rr.Code != http.StatusNoContent {
@@ -335,7 +335,7 @@ func TestCommentOwnership404(t *testing.T) {
 
 	// Try to edit comment 1 via issue 2's URL.
 	body, _ := json.Marshal(Comment{Body: "x"})
-	req := ctxUser(httptest.NewRequest("PUT", "/api/projects/1/issues/2/comments/1", bytes.NewBuffer(body)), RoleAdmin, authorID)
+	req := ctxUser(httptest.NewRequest("PUT", "/api/issues/2/comments/1", bytes.NewBuffer(body)), RoleAdmin, authorID)
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 	if rr.Code != http.StatusNotFound {
@@ -411,7 +411,7 @@ func TestHistoryOnEditFields(t *testing.T) {
 	// Change title, description, status and priority in one PUT.
 	updated := Issue{Title: "Changed", Description: "d2", Status: StatusDone, Priority: PriorityHigh}
 	body, _ := json.Marshal(updated)
-	req := httptest.NewRequest("PUT", "/api/projects/1/issues/1", bytes.NewBuffer(body))
+	req := httptest.NewRequest("PUT", "/api/issues/1", bytes.NewBuffer(body))
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
@@ -454,7 +454,7 @@ func TestHistoryNoEntryOnPureReorder(t *testing.T) {
 	// PUT identical content but a different position → only a reorder.
 	updated := Issue{Title: "Orig", Status: StatusOpen, Priority: PriorityNormal, Position: 5}
 	body, _ := json.Marshal(updated)
-	req := httptest.NewRequest("PUT", "/api/projects/1/issues/1", bytes.NewBuffer(body))
+	req := httptest.NewRequest("PUT", "/api/issues/1", bytes.NewBuffer(body))
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
@@ -485,8 +485,8 @@ func TestHistoryOnArchiveUnarchive(t *testing.T) {
 			t.Fatalf("%s expected 200, got %d (%s)", url, rr.Code, rr.Body.String())
 		}
 	}
-	post("/api/projects/1/issues/1/archive")
-	post("/api/projects/1/issues/1/unarchive")
+	post("/api/issues/1/archive")
+	post("/api/issues/1/unarchive")
 
 	var events []string
 	for _, e := range historyEvents(t, issue.ID) {
@@ -516,7 +516,7 @@ func TestHistoryOnMove(t *testing.T) {
 	CreateUser(context.Background(), &User{Email: testAssigneeEmail, PasswordHash: adminHash, Active: true, Role: RoleAdmin})
 
 	body, _ := json.Marshal(map[string]any{"new_project_id": target.ID, "admin_password": testPassword})
-	req := httptest.NewRequest("POST", "/api/projects/1/issues/1/move", bytes.NewBuffer(body))
+	req := httptest.NewRequest("POST", "/api/issues/1/move", bytes.NewBuffer(body))
 	req = makeAdminCtx(req)
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
@@ -548,7 +548,7 @@ func TestHistoryOnTaskChanges(t *testing.T) {
 
 	// Add a task.
 	body, _ := json.Marshal(Task{Title: "Foo"})
-	req := httptest.NewRequest("POST", "/api/projects/1/issues/1/tasks", bytes.NewBuffer(body))
+	req := httptest.NewRequest("POST", "/api/issues/1/tasks", bytes.NewBuffer(body))
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
@@ -558,7 +558,7 @@ func TestHistoryOnTaskChanges(t *testing.T) {
 
 	// Complete the task.
 	body, _ = json.Marshal(Task{Title: "Foo", Done: true})
-	req = httptest.NewRequest("PUT", "/api/projects/1/issues/1/tasks/1", bytes.NewBuffer(body))
+	req = httptest.NewRequest("PUT", "/api/issues/1/tasks/1", bytes.NewBuffer(body))
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
 	rr = httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
@@ -597,7 +597,7 @@ func TestHandleListHistoryGet(t *testing.T) {
 		t.Fatalf("create issue: expected 201, got %d (%s)", createRR.Code, createRR.Body.String())
 	}
 
-	req := httptest.NewRequest("GET", "/api/projects/1/issues/1/history", nil)
+	req := httptest.NewRequest("GET", "/api/issues/1/history", nil)
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
@@ -619,7 +619,7 @@ func TestHandlePutCommentInvalidJSON(t *testing.T) {
 	defer teardownTestDB()
 	_, authorID, _ := seedIssueAndUsers(t)
 
-	req := ctxUser(httptest.NewRequest("PUT", "/api/projects/1/issues/1/comments/1", bytes.NewBufferString(invalidJSON)), RoleUser, authorID)
+	req := ctxUser(httptest.NewRequest("PUT", "/api/issues/1/comments/1", bytes.NewBufferString(invalidJSON)), RoleUser, authorID)
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 
@@ -649,11 +649,11 @@ func TestHandleActivityDBErrors(t *testing.T) {
 		url       string
 		body      []byte
 	}{
-		{"ListHistory", "issue_history", "GET", "/api/projects/1/issues/1/history", nil},
-		{"ListComments", "issue_comments", "GET", "/api/projects/1/issues/1/comments", nil},
-		{"CreateComment", "issue_comments", "POST", "/api/projects/1/issues/1/comments", mustMarshal(Comment{Body: "x"})},
-		{"UpdateComment", "issue_comments", "PUT", "/api/projects/1/issues/1/comments/1", mustMarshal(Comment{Body: "x"})},
-		{"DeleteComment", "issue_comments", "DELETE", "/api/projects/1/issues/1/comments/1", nil},
+		{"ListHistory", "issue_history", "GET", "/api/issues/1/history", nil},
+		{"ListComments", "issue_comments", "GET", "/api/issues/1/comments", nil},
+		{"CreateComment", "issue_comments", "POST", "/api/issues/1/comments", mustMarshal(Comment{Body: "x"})},
+		{"UpdateComment", "issue_comments", "PUT", "/api/issues/1/comments/1", mustMarshal(Comment{Body: "x"})},
+		{"DeleteComment", "issue_comments", "DELETE", "/api/issues/1/comments/1", nil},
 	}
 
 	for _, tt := range tests {

@@ -374,7 +374,7 @@ describe('Board Component', () => {
 
       // The moved card changed status, so it is saved with its per-issue PUT
       await vi.waitFor(() => {
-        expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({
+        expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({
           id: 1,
           status: 'Stage2',
           position: 0

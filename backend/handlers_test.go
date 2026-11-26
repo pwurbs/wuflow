@@ -19,16 +19,16 @@ import (
 
 const (
 	apiIssues                  = "/api/projects/1/issues"
-	apiIssuesBase              = "/api/projects/1/issues/"
-	apiIssues1                 = apiIssuesBase + "1"
+	apiIssueBase               = "/api/issues/"
+	apiIssues1                 = apiIssueBase + "1"
 	archiveSuffix              = "/archive"
 	unarchiveSuffix            = "/unarchive"
 	apiIssues1Archive          = apiIssues1 + archiveSuffix
 	apiIssues1Unarchive        = apiIssues1 + unarchiveSuffix
 	apiIssues1Move             = apiIssues1 + "/move"
-	invalidIssuePath           = apiIssuesBase + "999"
-	apiTasks                   = "/api/projects/1/issues/1/tasks"
-	apiTasksBase               = "/api/projects/1/issues/1/tasks/"
+	invalidIssuePath           = apiIssueBase + "999"
+	apiTasks                   = "/api/issues/1/tasks"
+	apiTasksBase               = "/api/issues/1/tasks/"
 	apiTasks1                  = apiTasksBase + "1"
 	apiLabels                  = "/api/projects/1/labels"
 	apiLabelsBase              = "/api/projects/1/labels/"
@@ -467,7 +467,7 @@ func TestHandleCreateTaskPost(t *testing.T) {
 	task := &Task{Title: testTaskTitleNew, IssueID: issue.ID}
 	body, _ := json.Marshal(task)
 
-	// URL path structure: /api/projects/{pId}/issues/{iId}/tasks
+	// URL path structure: /api/issues/{iId}/tasks
 	req, err := http.NewRequest("POST", apiTasks, bytes.NewBuffer(body))
 	if err != nil {
 		t.Fatal(err)
@@ -576,7 +576,7 @@ func TestHandleIssueInvalidID(t *testing.T) {
 	setupTestDB()
 	defer teardownTestDB()
 
-	req, err := http.NewRequest("GET", apiIssuesBase+"invalid", nil)
+	req, err := http.NewRequest("GET", apiIssueBase+"invalid", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1173,7 +1173,7 @@ func TestCreateTask_URLIsSourceOfTruth(t *testing.T) {
 
 	// Body claims issue_id=999 (which does not exist); URL pins iId=issue.ID.
 	body, _ := json.Marshal(&Task{Title: "Task", IssueID: 999})
-	url := fmt.Sprintf("/api/projects/1/issues/%d/tasks", issue.ID)
+	url := fmt.Sprintf("/api/issues/%d/tasks", issue.ID)
 	req, _ := http.NewRequest("POST", url, bytes.NewBuffer(body))
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
 	rr := httptest.NewRecorder()
@@ -1196,7 +1196,8 @@ func TestTaskOwnership_404(t *testing.T) {
 	setupTestDB()
 	defer teardownTestDB()
 
-	// Project 1 with issue A and a task; project 2 with issue B (no tasks).
+	// Project 1 with issue A and a task; project 2 with issue B (no tasks): a task
+	// addressed via an issue of another project is not found either.
 	CreateProject(context.Background(), &Project{Name: "P2"})
 	issueA := &Issue{Title: "A", Status: StatusOpen, ProjectID: 1}
 	CreateIssue(context.Background(), issueA)
@@ -1212,11 +1213,9 @@ func TestTaskOwnership_404(t *testing.T) {
 		url  string
 	}{
 		// Task belongs to issueA; addressed via issueB → UPDATE/DELETE filters by (id, issue_id), zero rows → 404.
-		{"cross_issue", fmt.Sprintf("/api/projects/1/issues/%d/tasks/%d", issueB.ID, task.ID)},
-		// Issue belongs to project 1; addressed via project 2 → GetIssueByIDInProject=nil.
-		{"cross_project", fmt.Sprintf("/api/projects/2/issues/%d/tasks/%d", issueA.ID, task.ID)},
+		{"cross_issue", fmt.Sprintf("/api/issues/%d/tasks/%d", issueB.ID, task.ID)},
 		// Nonexistent iId in the project.
-		{"missing_issue", fmt.Sprintf("/api/projects/1/issues/999/tasks/%d", task.ID)},
+		{"missing_issue", fmt.Sprintf("/api/issues/999/tasks/%d", task.ID)},
 	}
 
 	for _, tc := range cases {
@@ -1245,13 +1244,13 @@ func TestMethodNotAllowed_Tasks(t *testing.T) {
 	setupTestDB()
 	defer teardownTestDB()
 
-	req, _ := http.NewRequest("GET", "/api/projects/1/issues/1/tasks", nil)
+	req, _ := http.NewRequest("GET", "/api/issues/1/tasks", nil)
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 
 	if rr.Code != http.StatusMethodNotAllowed {
-		t.Errorf("GET /api/projects/1/issues/1/tasks: got %v, want 405", rr.Code)
+		t.Errorf("GET /api/issues/1/tasks: got %v, want 405", rr.Code)
 	}
 }
 
@@ -1283,7 +1282,7 @@ func TestHandleArchivedIssueBlocking(t *testing.T) {
 	// 1. Create an archived issue
 	archivedIssue := &Issue{Title: "Archived", Status: StatusArchive, ProjectID: 1}
 	CreateIssue(context.Background(), archivedIssue)
-	archivedIssuePath := apiIssuesBase + strconv.Itoa(archivedIssue.ID)
+	archivedIssuePath := apiIssueBase + strconv.Itoa(archivedIssue.ID)
 
 	// 2. Try to update the archived issue (blocked)
 	archivedIssue.Title = "Mutated"
@@ -1312,7 +1311,7 @@ func TestHandleArchivedIssueBlocking(t *testing.T) {
 	task := &Task{IssueID: archivedIssue2.ID, Title: "Task"}
 	// Bypass nil to create a task for an archived issue for testing
 	CreateTask(context.Background(), task)
-	tasksOnIssue := fmt.Sprintf("/api/projects/1/issues/%d/tasks", archivedIssue2.ID)
+	tasksOnIssue := fmt.Sprintf("/api/issues/%d/tasks", archivedIssue2.ID)
 	taskPath := fmt.Sprintf("%s/%d", tasksOnIssue, task.ID)
 
 	// 5. Try to add a task to archived issue (blocked)
@@ -1349,7 +1348,7 @@ func TestHandleArchivedIssueBlocking(t *testing.T) {
 	// 8. Try to bypass by omitting status on a *new* archived issue (blocked)
 	archivedIssue3 := &Issue{Title: "Archived 3", Status: StatusArchive, ProjectID: 1}
 	CreateIssue(context.Background(), archivedIssue3)
-	archivedIssue3Path := apiIssuesBase + strconv.Itoa(archivedIssue3.ID)
+	archivedIssue3Path := apiIssueBase + strconv.Itoa(archivedIssue3.ID)
 
 	req, _ = http.NewRequest("PUT", archivedIssue3Path, bytes.NewBufferString(`{"title":"Bypass"}`))
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
@@ -1358,7 +1357,7 @@ func TestHandleArchivedIssueBlocking(t *testing.T) {
 	// 9. Try to delete archived issue (blocked even for admin — business rule in handler)
 	archivedIssue4 := &Issue{Title: "Archived 4", Status: StatusArchive, ProjectID: 1}
 	CreateIssue(context.Background(), archivedIssue4)
-	archivedDeletePath := apiIssuesBase + strconv.Itoa(archivedIssue4.ID)
+	archivedDeletePath := apiIssueBase + strconv.Itoa(archivedIssue4.ID)
 
 	req, _ = http.NewRequest("DELETE", archivedDeletePath, nil)
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
@@ -1529,7 +1528,7 @@ func TestHandlePutIssueReadOnlyArchived(t *testing.T) {
 	// Create archived issue
 	issue := &Issue{Title: "Archived", Status: StatusArchive, ProjectID: 1}
 	CreateIssue(context.Background(), issue)
-	path := apiIssuesBase + strconv.Itoa(issue.ID)
+	path := apiIssueBase + strconv.Itoa(issue.ID)
 
 	// Try to update title (not allowed)
 	updateBody := map[string]any{
@@ -1555,7 +1554,7 @@ func TestHandleArchiveIssue(t *testing.T) {
 
 	issue := &Issue{Title: "Active", Status: StatusOpen, ProjectID: 1}
 	CreateIssue(context.Background(), issue)
-	path := apiIssuesBase + strconv.Itoa(issue.ID) + archiveSuffix
+	path := apiIssueBase + strconv.Itoa(issue.ID) + archiveSuffix
 
 	req := httptest.NewRequest("POST", path, nil)
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
@@ -1596,7 +1595,7 @@ func TestHandleArchiveIssueAlready(t *testing.T) {
 
 	issue := &Issue{Title: "Already Archived", Status: StatusArchive, ProjectID: 1}
 	CreateIssue(context.Background(), issue)
-	path := apiIssuesBase + strconv.Itoa(issue.ID) + archiveSuffix
+	path := apiIssueBase + strconv.Itoa(issue.ID) + archiveSuffix
 
 	req := httptest.NewRequest("POST", path, nil)
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
@@ -1615,7 +1614,7 @@ func TestHandleUnarchiveIssue(t *testing.T) {
 
 	issue := &Issue{Title: "Archived", Status: StatusArchive, ProjectID: 1}
 	CreateIssue(context.Background(), issue)
-	path := apiIssuesBase + strconv.Itoa(issue.ID) + unarchiveSuffix
+	path := apiIssueBase + strconv.Itoa(issue.ID) + unarchiveSuffix
 
 	req := httptest.NewRequest("POST", path, nil)
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
@@ -1641,7 +1640,7 @@ func TestHandleUnarchiveIssueNotArchived(t *testing.T) {
 
 	issue := &Issue{Title: "Active", Status: StatusOpen, ProjectID: 1}
 	CreateIssue(context.Background(), issue)
-	path := apiIssuesBase + strconv.Itoa(issue.ID) + unarchiveSuffix
+	path := apiIssueBase + strconv.Itoa(issue.ID) + unarchiveSuffix
 
 	req := httptest.NewRequest("POST", path, nil)
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
@@ -1660,7 +1659,7 @@ func TestHandleDeleteIssueArchived(t *testing.T) {
 
 	issue := &Issue{Title: "Archived", Status: StatusArchive, ProjectID: 1}
 	CreateIssue(context.Background(), issue)
-	path := apiIssuesBase + strconv.Itoa(issue.ID)
+	path := apiIssueBase + strconv.Itoa(issue.ID)
 
 	// Archived issues cannot be deleted regardless of role (business rule in handler)
 	req := httptest.NewRequest("DELETE", path, nil)
@@ -1759,7 +1758,7 @@ func TestHandlePutIssueUnarchive(t *testing.T) {
 	// Create archived issue
 	issue := &Issue{Title: "Archived", Status: StatusArchive, ProjectID: 1}
 	CreateIssue(context.Background(), issue)
-	path := apiIssuesBase + strconv.Itoa(issue.ID) + unarchiveSuffix
+	path := apiIssueBase + strconv.Itoa(issue.ID) + unarchiveSuffix
 
 	// Unarchive via dedicated endpoint — requires admin
 	req := httptest.NewRequest("POST", path, nil)
@@ -2381,7 +2380,7 @@ func TestHandleIssueUpdateAssignee(t *testing.T) {
 	issue.AssigneeID = &assignee.ID
 	body, _ := json.Marshal(issue)
 
-	req, _ := http.NewRequest("PUT", apiIssuesBase+strconv.Itoa(issue.ID), bytes.NewBuffer(body))
+	req, _ := http.NewRequest("PUT", apiIssueBase+strconv.Itoa(issue.ID), bytes.NewBuffer(body))
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
@@ -2412,7 +2411,7 @@ func TestHandleIssueCreatorReadOnly(t *testing.T) {
 	issue.CreatorID = imposter.ID
 	body, _ := json.Marshal(issue)
 
-	req, _ := http.NewRequest("PUT", apiIssuesBase+strconv.Itoa(issue.ID), bytes.NewBuffer(body))
+	req, _ := http.NewRequest("PUT", apiIssueBase+strconv.Itoa(issue.ID), bytes.NewBuffer(body))
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
@@ -3467,10 +3466,9 @@ func TestHandleProjectIssuesForbidden(t *testing.T) {
 
 // ── line 367: checkProject failure path in handlePutIssue ────────────────────
 
-// PUT /api/projects/{otherPID}/issues/{id} where the issue belongs to a
-// different project must return 404 — the withProjectResource ownership check
-// prevents cross-project mutation.
-func TestHandleUpdateIssueCrossProject404(t *testing.T) {
+// PUT /api/issues/{iId} with another project_id in the body keeps the issue in
+// its project: only POST .../move moves an issue.
+func TestHandleUpdateIssueBodyCannotChangeProject(t *testing.T) {
 	setupTestDB()
 	defer teardownTestDB()
 
@@ -3481,17 +3479,18 @@ func TestHandleUpdateIssueCrossProject404(t *testing.T) {
 	issue := &Issue{Title: "Test", Status: StatusOpen, ProjectID: 1}
 	CreateIssue(context.Background(), issue)
 
-	updated := &Issue{Title: "Updated", Status: StatusOpen, ProjectID: 1}
-	body, _ := json.Marshal(updated)
-
-	url := "/api/projects/" + strconv.Itoa(p2.ID) + "/issues/" + strconv.Itoa(issue.ID)
-	req := httptest.NewRequest("PUT", url, bytes.NewBuffer(body))
+	body, _ := json.Marshal(&Issue{Title: "Updated", Status: StatusOpen, ProjectID: p2.ID})
+	req := httptest.NewRequest("PUT", apiIssueBase+strconv.Itoa(issue.ID), bytes.NewBuffer(body))
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
 
-	if rr.Code != http.StatusNotFound {
-		t.Errorf(wrongStatusCode, rr.Code, http.StatusNotFound)
+	if rr.Code != http.StatusOK {
+		t.Fatalf(wrongStatusCode, rr.Code, http.StatusOK)
+	}
+	persisted, _ := GetIssueByID(context.Background(), issue.ID)
+	if persisted.ProjectID != 1 || persisted.Title != "Updated" {
+		t.Errorf("got project %d and title %q, want project 1 and the new title", persisted.ProjectID, persisted.Title)
 	}
 }
 
@@ -4783,7 +4782,7 @@ func TestHandleIssuePutWithReleaseID(t *testing.T) {
 
 	issue.Title = "Updated"
 	body, _ := json.Marshal(issue)
-	req, _ := http.NewRequest("PUT", apiIssuesBase+strconv.Itoa(issue.ID), bytes.NewBuffer(body))
+	req, _ := http.NewRequest("PUT", apiIssueBase+strconv.Itoa(issue.ID), bytes.NewBuffer(body))
 	req = makeAdminCtx(req)
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
@@ -5168,14 +5167,14 @@ func TestReleaseCrossProject404(t *testing.T) {
 }
 
 // TestMethodNotAllowedFromMux exercises Go 1.22's automatic 405 dispatch:
-// PATCH on /api/projects/1/issues/1 has no matching method registration.
+// PATCH on /api/issues/1 has no matching method registration.
 func TestMethodNotAllowedFromMux(t *testing.T) {
 	setupTestDB()
 	defer teardownTestDB()
 
 	CreateIssue(context.Background(), &Issue{Title: "T", Status: StatusOpen, ProjectID: 1})
 
-	req := httptest.NewRequest("PATCH", "/api/projects/1/issues/1", nil)
+	req := httptest.NewRequest("PATCH", "/api/issues/1", nil)
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)
@@ -5321,24 +5320,96 @@ func TestHandleMoveIssueRequiresAdminPassword(t *testing.T) {
 	}
 }
 
-func TestHandleMoveIssueWrongSourceProject(t *testing.T) {
+// An issue keeps its URL when it moves: after a move, the same path serves it
+// from its new project, and so do its sub-resources.
+func TestIssueURLSurvivesMove(t *testing.T) {
 	setupTestDB()
 	defer teardownTestDB()
-
-	issue := &Issue{Title: "T", Status: StatusOpen, ProjectID: 1}
+	proj2 := &Project{Name: "project2"}
+	if err := CreateProject(context.Background(), proj2); err != nil {
+		t.Fatal(err)
+	}
+	issue := &Issue{Title: "ToMove", Status: StatusTodo, ProjectID: 1}
 	if err := CreateIssue(context.Background(), issue); err != nil {
 		t.Fatal(err)
 	}
+	path := apiIssueBase + strconv.Itoa(issue.ID)
+	adminHash, _ := HashPassword(testPassword)
+	CreateUser(context.Background(), &User{Email: testAssigneeEmail, PasswordHash: adminHash, Active: true, Role: RoleAdmin})
 
-	// URL says project 2, but issue lives in project 1
-	body, _ := json.Marshal(moveIssueRequest{NewProjectID: 1})
-	req := httptest.NewRequest("POST", "/api/projects/2/issues/1/move", bytes.NewBuffer(body))
-	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
+	body, _ := json.Marshal(moveIssueRequest{NewProjectID: proj2.ID, AdminPassword: testPassword})
 	rr := httptest.NewRecorder()
-	testAPI.ServeHTTP(rr, req)
+	testAPI.ServeHTTP(rr, makeAdminCtx(httptest.NewRequest("POST", path+"/move", bytes.NewBuffer(body))))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("move: "+wrongStatusCode, rr.Code, http.StatusOK)
+	}
 
-	if rr.Code != http.StatusNotFound {
-		t.Errorf(wrongStatusCode, rr.Code, http.StatusNotFound)
+	rr = httptest.NewRecorder()
+	testAPI.ServeHTTP(rr, httptest.NewRequest("GET", path, nil))
+	var got Issue
+	if rr.Code != http.StatusOK || json.NewDecoder(rr.Body).Decode(&got) != nil || got.ProjectID != proj2.ID {
+		t.Fatalf("GET %s after the move: status %d, project %d, want 200 and project %d", path, rr.Code, got.ProjectID, proj2.ID)
+	}
+	for _, sub := range []string{"/comments", "/history"} {
+		rr = httptest.NewRecorder()
+		testAPI.ServeHTTP(rr, httptest.NewRequest("GET", path+sub, nil))
+		if rr.Code != http.StatusOK {
+			t.Errorf("GET %s%s after the move: "+wrongStatusCode, path, sub, rr.Code, http.StatusOK)
+		}
+	}
+}
+
+// The obvious way around the access check: address an issue of a project the user may
+// not see directly by its ID. Every issue route must answer 404, as for a missing issue.
+func TestIssueRoutesHideInaccessibleIssue(t *testing.T) {
+	setupTestDB()
+	defer teardownTestDB()
+	id := strconv.Itoa(createIssueOutsideAccessibleProjects(t))
+	for _, tc := range []struct{ method, path string }{
+		{"GET", "/api/issues/" + id},
+		{"PUT", "/api/issues/" + id},
+		{"DELETE", "/api/issues/" + id},
+		{"POST", "/api/issues/" + id + "/archive"},
+		{"POST", "/api/issues/" + id + "/move"},
+		{"POST", "/api/issues/" + id + "/tasks"},
+		{"PUT", "/api/issues/" + id + "/tasks/1"},
+		{"GET", "/api/issues/" + id + "/history"},
+		{"GET", "/api/issues/" + id + "/comments"},
+		{"DELETE", "/api/issues/" + id + "/comments/1"},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(`{"title":"X","status":"Todo","body":"x"}`))
+		rr := httptest.NewRecorder()
+		testAPI.ServeHTTP(rr, req)
+		if rr.Code != http.StatusNotFound || !strings.Contains(rr.Body.String(), errMsgIssueNotFound) {
+			t.Errorf("%s %s: got %d %q, want 404 %q", tc.method, tc.path, rr.Code, rr.Body.String(), errMsgIssueNotFound)
+		}
+	}
+}
+
+// The paths of single issues no longer contain a project: the old project-scoped
+// ones are not registered any more and answer 404, also for an existing issue.
+func TestRemovedProjectScopedIssuePaths(t *testing.T) {
+	setupTestDB()
+	defer teardownTestDB()
+	if err := CreateIssue(context.Background(), &Issue{Title: "T", Status: StatusOpen, ProjectID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ method, path string }{
+		{"GET", "/api/projects/1/issues/1"},
+		{"PUT", "/api/projects/1/issues/1"},
+		{"DELETE", "/api/projects/1/issues/1"},
+		{"POST", "/api/projects/1/issues/1/move"},
+		{"POST", "/api/projects/1/issues/1/tasks"},
+		{"GET", "/api/projects/1/issues/1/comments"},
+		{"GET", "/api/projects/1/issues/1/history"},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader("{}"))
+		req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleSysAdmin))
+		rr := httptest.NewRecorder()
+		testAPI.ServeHTTP(rr, req)
+		if rr.Code != http.StatusNotFound {
+			t.Errorf("%s %s: got %d, want 404", tc.method, tc.path, rr.Code)
+		}
 	}
 }
 
@@ -5422,10 +5493,10 @@ func TestHandleMoveIssueZeroProjectID(t *testing.T) {
 
 // --- Positions requests (one request per reorder) ----------------------------
 
-const apiIssuePositions = apiIssuesBase + "positions"
+const apiIssuePositions = apiIssues + "/positions"
 
 func taskPositionsPath(issueID int) string {
-	return apiIssuesBase + strconv.Itoa(issueID) + "/tasks/positions"
+	return apiIssueBase + strconv.Itoa(issueID) + "/tasks/positions"
 }
 
 func putPositions(path string, body any, role UserRole) *httptest.ResponseRecorder {
@@ -5609,7 +5680,7 @@ func TestHandlePutTaskPositionsDBError(t *testing.T) {
 	body, _ := json.Marshal([]PositionUpdate{{ID: 1, Position: 0}})
 	req := httptest.NewRequest("PUT", taskPositionsPath(issue.ID), bytes.NewBuffer(body))
 	DB = closedDB
-	handlePutTaskPositions(rr, req, 1, issue.ID, issue)
+	handlePutTaskPositions(rr, req, issue)
 	if rr.Code != http.StatusInternalServerError {
 		t.Errorf(wrongStatusCode, rr.Code, http.StatusInternalServerError)
 	}
@@ -6031,7 +6102,7 @@ func TestCalendarDateStoredAndServedAsDate(t *testing.T) {
 
 	// An older client sends a timestamp: its date as written counts.
 	body := []byte(`{"title":"Dated","status":"Open","priority":"Normal","deadline":"2026-11-20T12:00:00+13:00"}`)
-	req := httptest.NewRequest("PUT", "/api/projects/1/issues/1", bytes.NewBuffer(body))
+	req := httptest.NewRequest("PUT", "/api/issues/1", bytes.NewBuffer(body))
 	req = req.WithContext(context.WithValue(req.Context(), contextKeyRole, RoleAdmin))
 	rr := httptest.NewRecorder()
 	testAPI.ServeHTTP(rr, req)

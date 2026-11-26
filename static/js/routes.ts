@@ -14,7 +14,7 @@ export type Route =
   | { view: 'root' }
   | { view: GlobalView }
   | { view: ProjectView; projectId: number }
-  | { view: 'issue'; projectId: number; issueId: number };
+  | { view: 'issue'; issueId: number }; // no project: an issue keeps its URL when it moves
 
 const SEGMENTS = {
   board: 'board',
@@ -26,7 +26,7 @@ const SEGMENTS = {
 
 // IDs have at most 15 digits, so every one of them is a safe integer.
 // \d is ASCII only here (no u flag), as in Go. The view segment must also be one of SEGMENTS.
-const APP_PATH = /^\/(?:projects\/([1-9]\d{0,14})\/(?:issues\/([1-9]\d{0,14})|([a-z]+)))?$/;
+const APP_PATH = /^\/(?:issues\/([1-9]\d{0,14})|projects\/([1-9]\d{0,14})\/([a-z]+))?$/;
 
 const GLOBAL_VIEWS: readonly GlobalView[] = ['my-work', 'system-settings'];
 
@@ -42,9 +42,9 @@ export function parseRoute(pathname: string): Route | null {
   if (globalView) return { view: globalView };
   const match = APP_PATH.exec(pathname);
   if (!match) return null;
-  const [, projectId, issueId, segment] = match;
+  const [, issueId, projectId, segment] = match;
+  if (issueId !== undefined) return { view: 'issue', issueId: Number(issueId) };
   if (projectId === undefined) return { view: 'root' };
-  if (issueId !== undefined) return { view: 'issue', projectId: Number(projectId), issueId: Number(issueId) };
   const view = viewOfSegment(segment);
   return view ? { view, projectId: Number(projectId) } : null;
 }
@@ -54,7 +54,7 @@ export function routePath(route: Route): string {
     case 'root': return '/';
     case 'my-work':
     case 'system-settings': return `/${route.view}`;
-    case 'issue': return `/projects/${route.projectId}/issues/${route.issueId}`;
+    case 'issue': return `/issues/${route.issueId}`;
     default: return `/projects/${route.projectId}/${SEGMENTS[route.view]}`;
   }
 }

@@ -349,27 +349,6 @@ func LabelExistsInProject(ctx context.Context, labelID, projectID int) (bool, er
 	return existsQuery(ctx, "SELECT COUNT(*) FROM labels WHERE id = ? AND project_id = ?", labelID, projectID)
 }
 
-// GetIssueByIDInProject returns the issue only if it belongs to the given project.
-// The (id, project_id) pair is filtered in the SQL WHERE clause, so an issue
-// living in a different project is indistinguishable from "no such issue" — the
-// helper returns nil so the caller can respond 404 uniformly.
-func GetIssueByIDInProject(ctx context.Context, id, projectID int) (*Issue, error) {
-	row := DB.QueryRowContext(ctx, queryIssueByIDInProject, id, projectID)
-	issue, err := scanIssueRow(row)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("GetIssueByIDInProject: %w", err)
-	}
-	tasks, err := GetTasksByIssueID(ctx, issue.ID)
-	if err != nil {
-		return nil, fmt.Errorf("GetIssueByIDInProject GetTasksByIssueID: %w", err)
-	}
-	issue.Tasks = tasks
-	return &issue, nil
-}
-
 // ProjectAccessible reports whether the project exists and userID may see it (accessibleProjects).
 func ProjectAccessible(ctx context.Context, userID, projectID int) (bool, error) {
 	projectsSQL, projectArgs := accessibleProjects(userID)
@@ -467,11 +446,10 @@ const issueSelectBase = `
 		LEFT JOIN releases r ON i.release_id = r.id`
 
 const (
-	queryActiveIssues       = issueSelectBase + ` WHERE i.status NOT IN (?, ?) AND i.project_id = ? ORDER BY i.position ASC`
-	queryArchivedIssues     = issueSelectBase + ` WHERE i.status = ? AND i.project_id = ? ORDER BY i.position ASC`
-	queryOpenIssues         = issueSelectBase + ` WHERE i.status = ? AND i.project_id = ? ORDER BY i.position ASC`
-	queryIssueByID          = issueSelectBase + ` WHERE i.id = ?`
-	queryIssueByIDInProject = issueSelectBase + ` WHERE i.id = ? AND i.project_id = ?`
+	queryActiveIssues   = issueSelectBase + ` WHERE i.status NOT IN (?, ?) AND i.project_id = ? ORDER BY i.position ASC`
+	queryArchivedIssues = issueSelectBase + ` WHERE i.status = ? AND i.project_id = ? ORDER BY i.position ASC`
+	queryOpenIssues     = issueSelectBase + ` WHERE i.status = ? AND i.project_id = ? ORDER BY i.position ASC`
+	queryIssueByID      = issueSelectBase + ` WHERE i.id = ?`
 )
 
 // getTasksForIssues fetches tasks for the given issues, keyed by issue ID.
@@ -553,7 +531,8 @@ func GetOpenIssuesByProject(ctx context.Context, projectID int) ([]Issue, error)
 }
 
 // accessibleProjects returns a subquery selecting the IDs of the projects userID may see,
-// plus its arguments. ProjectAccessible (all project-scoped routes) and GetMyActiveIssues use it.
+// plus its arguments. ProjectAccessible (project-scoped routes), GetAccessibleIssue (issue-scoped
+// routes) and GetMyActiveIssues use it.
 // The paths that do not are listed in docs/backend-architecture.md ("checkProjectAccess — the
 // future-membership hook").
 //
@@ -624,23 +603,36 @@ func getStatusConfigsForIssues(ctx context.Context, issues []Issue) (map[int]Sta
 	return result, rows.Err()
 }
 
-// GetIssueByID retrieves a single issue by ID, including its associated tasks.
+// GetIssueByID retrieves a single issue by ID, including its associated tasks. It does not check
+// project access: use it only where the access is checked already (after a write through
+// withIssue or withProject). A request for an issue goes through withIssue (GetAccessibleIssue).
 func GetIssueByID(ctx context.Context, id int) (*Issue, error) {
-	row := DB.QueryRowContext(ctx, queryIssueByID, id) //NOSONAR, query is a compile-time constant; id is a bound parameter
-	issue, err := scanIssueRow(row)
+	return getIssue(ctx, "GetIssueByID", queryIssueByID, id) //NOSONAR, query is a compile-time constant; id is a bound parameter
+}
+
+// GetAccessibleIssue returns the issue only if userID may access its project (accessibleProjects).
+// The access rule is part of the WHERE clause, so an issue of a project the user may not see is
+// indistinguishable from "no such issue": the helper returns nil and the caller responds 404.
+func GetAccessibleIssue(ctx context.Context, userID, id int) (*Issue, error) {
+	projectsSQL, projectArgs := accessibleProjects(userID)
+	query := issueSelectBase + ` WHERE i.id = ? AND i.project_id IN (` + projectsSQL + `)`
+	return getIssue(ctx, "GetAccessibleIssue", query, append([]any{id}, projectArgs...)...)
+}
+
+// getIssue runs a query for one issue and adds its tasks; nil if there is none.
+func getIssue(ctx context.Context, caller, query string, args ...any) (*Issue, error) {
+	issue, err := scanIssueRow(DB.QueryRowContext(ctx, query, args...))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("GetIssueByID: %w", err)
+		return nil, fmt.Errorf("%s: %w", caller, err)
 	}
-
 	tasks, err := GetTasksByIssueID(ctx, issue.ID)
 	if err != nil {
-		return nil, fmt.Errorf("GetIssueByID GetTasksByIssueID: %w", err)
+		return nil, fmt.Errorf("%s GetTasksByIssueID: %w", caller, err)
 	}
 	issue.Tasks = tasks
-
 	return &issue, nil
 }
 
@@ -1803,8 +1795,8 @@ func ReleaseExistsInProject(ctx context.Context, releaseID, projectID int) (bool
 }
 
 // GetReleaseByIDInProject returns the release only if it belongs to the given project.
-// Filtered in the SQL WHERE clause; same nil-on-not-in-project contract as
-// GetIssueByIDInProject.
+// Filtered in the SQL WHERE clause, so a release of another project is
+// indistinguishable from "no such release": the helper returns nil.
 func GetReleaseByIDInProject(ctx context.Context, id, projectID int) (*Release, error) {
 	row := DB.QueryRowContext(ctx,
 		`SELECT r.id, r.project_id, r.name, r.description, r.start_date, r.release_date, r.closed_at, r.status, r.created_at, r.updated_at,

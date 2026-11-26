@@ -62,7 +62,7 @@ for (const timezoneId of ['America/New_York', 'Pacific/Auckland']) {
       await expect(page.locator('.board-card', { hasText: title }).locator('.board-card-deadline'))
         .toHaveText(await formatInBrowser(page, DEADLINE, { month: 'numeric', day: 'numeric', year: 'numeric' }));
       // Unplanned with a distant deadline: left behind, it would show up in the planning panel of later tests.
-      await deleteIssueViaAPI(page.request, 1, id, workerServer.adminPassword);
+      await deleteIssueViaAPI(page.request, id, workerServer.adminPassword);
     });
 
     test('a release is not overdue on its release date', async ({ page }) => {

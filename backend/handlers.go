@@ -192,9 +192,10 @@ func HandleGetVersion(version string) http.HandlerFunc {
 // returns ok=false on failure. An inaccessible project answers 404 like a
 // missing one, so its existence is not revealed.
 //
-// All project-scoped routes flow through this helper via the with* factories.
-// Which projects a user may access is defined once in accessibleProjects
-// (db.go), which the cross-project My Work list uses as well.
+// All project-scoped routes flow through this helper via withProject and
+// withProjectResource. Which projects a user may access is defined once in
+// accessibleProjects (db.go), which the issue-scoped routes (GetAccessibleIssue)
+// and the cross-project My Work list use as well.
 func checkProjectAccess(w http.ResponseWriter, r *http.Request) (int, bool) {
 	pID, err := strconv.Atoi(r.PathValue(pathParamProjectID))
 	if err != nil || pID <= 0 {
@@ -233,8 +234,8 @@ func resourceIDFromPath(w http.ResponseWriter, r *http.Request, name string) (in
 type resourceHandler func(w http.ResponseWriter, r *http.Request, id int)
 type projectHandler func(w http.ResponseWriter, r *http.Request, projectID int)
 type projectResHandler func(w http.ResponseWriter, r *http.Request, projectID, resourceID int)
-type issueHandler func(w http.ResponseWriter, r *http.Request, projectID, issueID int, issue *Issue)
-type issueResHandler func(w http.ResponseWriter, r *http.Request, projectID, issueID, resourceID int, issue *Issue)
+type issueHandler func(w http.ResponseWriter, r *http.Request, issue *Issue)
+type issueResHandler func(w http.ResponseWriter, r *http.Request, issue *Issue, resourceID int)
 
 // withRole gates a plain handler behind a role-based permission check.
 func withRole(action Action, h http.HandlerFunc) http.HandlerFunc {
@@ -281,7 +282,7 @@ func withProject(action Action, h projectHandler) http.HandlerFunc {
 // withProjectResource: role check → checkProjectAccess → parse {id} →
 // h(projectID, resourceID). Ownership (resource belongs to project) is NOT
 // checked here — the handler must load the resource via the project-aware DB
-// helper (e.g. GetIssueByIDInProject) and treat a nil return as 404. That
+// helper (e.g. GetReleaseByIDInProject) and treat a nil return as 404. That
 // collapses the ownership check and the read into one query.
 func withProjectResource(action Action, h projectResHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -301,33 +302,20 @@ func withProjectResource(action Action, h projectResHandler) http.HandlerFunc {
 	}
 }
 
-// withIssue loads the {iId} issue (scoped to the path's project) and passes
-// it to h, so child-collection handlers (e.g. POST tasks) don't repeat the
-// fetch or the archive lookup.
+// withIssue: permission check → parse {iId} → GetAccessibleIssue (nil → 404) → h(issue).
+// The issue's project comes from the issue itself, not from the path: an issue keeps its URL
+// when it moves to another project. Project access is part of GetAccessibleIssue's query.
 func withIssue(action Action, h issueHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !Can(GetRoleFromContext(r.Context()), action) {
 			denyForbidden(w, r, action)
 			return
 		}
-		projectID, ok := checkProjectAccess(w, r)
+		issue, ok := loadIssueFromPath(w, r)
 		if !ok {
 			return
 		}
-		issueID, ok := resourceIDFromPath(w, r, pathParamIssueID)
-		if !ok {
-			return
-		}
-		issue, err := GetIssueByIDInProject(r.Context(), issueID, projectID)
-		if err != nil {
-			writeInternalError(r.Context(), w, "withIssue: GetIssueByIDInProject failed", err, "issue_id", issueID, "project_id", projectID)
-			return
-		}
-		if issue == nil {
-			http.Error(w, errMsgIssueNotFound, http.StatusNotFound)
-			return
-		}
-		h(w, r, projectID, issueID, issue)
+		h(w, r, issue)
 	}
 }
 
@@ -341,29 +329,35 @@ func withIssueResource(action Action, h issueResHandler) http.HandlerFunc {
 			denyForbidden(w, r, action)
 			return
 		}
-		projectID, ok := checkProjectAccess(w, r)
+		issue, ok := loadIssueFromPath(w, r)
 		if !ok {
-			return
-		}
-		issueID, ok := resourceIDFromPath(w, r, pathParamIssueID)
-		if !ok {
-			return
-		}
-		issue, err := GetIssueByIDInProject(r.Context(), issueID, projectID)
-		if err != nil {
-			writeInternalError(r.Context(), w, "withIssueResource: GetIssueByIDInProject failed", err, "issue_id", issueID, "project_id", projectID)
-			return
-		}
-		if issue == nil {
-			http.Error(w, errMsgIssueNotFound, http.StatusNotFound)
 			return
 		}
 		resourceID, ok := resourceIDFromPath(w, r, pathParamResourceID)
 		if !ok {
 			return
 		}
-		h(w, r, projectID, issueID, resourceID, issue)
+		h(w, r, issue, resourceID)
 	}
+}
+
+// loadIssueFromPath loads the {iId} issue if the user may access its project, writing
+// 400 for an invalid ID and 404 for an issue that does not exist or may not be seen.
+func loadIssueFromPath(w http.ResponseWriter, r *http.Request) (*Issue, bool) {
+	issueID, ok := resourceIDFromPath(w, r, pathParamIssueID)
+	if !ok {
+		return nil, false
+	}
+	issue, err := GetAccessibleIssue(r.Context(), GetUserIDFromContext(r.Context()), issueID)
+	if err != nil {
+		writeInternalError(r.Context(), w, "GetAccessibleIssue failed", err, "issue_id", issueID)
+		return nil, false
+	}
+	if issue == nil {
+		http.Error(w, errMsgIssueNotFound, http.StatusNotFound)
+		return nil, false
+	}
+	return issue, true
 }
 
 // checkAssignee verifies AssigneeID against the DB
@@ -479,23 +473,12 @@ func handleCreateIssue(w http.ResponseWriter, r *http.Request, projectID int) {
 	}
 }
 
-// handleGetIssue retrieves a single issue (scoped to the URL's project) and
-// serves it with an ETag header. Returns 404 if the issue belongs to another
-// project — see GetIssueByIDInProject.
-func handleGetIssue(w http.ResponseWriter, r *http.Request, projectID, id int) {
-	issue, err := GetIssueByIDInProject(r.Context(), id, projectID)
-	if err != nil {
-		writeInternalError(r.Context(), w, "GetIssueByIDInProject failed", err, "id", id, "project_id", projectID)
-		return
-	}
-	if issue == nil {
-		http.Error(w, errMsgIssueNotFound, http.StatusNotFound)
-		return
-	}
+// handleGetIssue serves the issue loaded by withIssue with an ETag header.
+func handleGetIssue(w http.ResponseWriter, _ *http.Request, issue *Issue) {
 	w.Header().Set("ETag", formatETag(issue.UpdatedAt))
 	w.Header().Set(headerContentType, contentTypeJSON)
 	if err := json.NewEncoder(w).Encode(issue); err != nil {
-		LogError("handleGetIssue: failed to encode response", "id", id, "error", err)
+		LogError("handleGetIssue: failed to encode response", "id", issue.ID, "error", err)
 	}
 }
 
@@ -509,18 +492,10 @@ type archiveToggleOpts struct {
 }
 
 // handleIssueArchiveToggle is the shared implementation for archive and unarchive.
-func handleIssueArchiveToggle(w http.ResponseWriter, r *http.Request, projectID, id int, opts archiveToggleOpts) {
+func handleIssueArchiveToggle(w http.ResponseWriter, r *http.Request, current *Issue, opts archiveToggleOpts) {
 	userEmail := GetEmailFromContext(r.Context())
+	id := current.ID
 
-	current, err := GetIssueByIDInProject(r.Context(), id, projectID)
-	if err != nil {
-		writeInternalError(r.Context(), w, "GetIssueByIDInProject failed for "+opts.logAction, err, "id", id, "project_id", projectID, "user_email", userEmail)
-		return
-	}
-	if current == nil {
-		http.Error(w, errMsgIssueNotFound, http.StatusNotFound)
-		return
-	}
 	if !opts.valid(current.Status) {
 		LogWarn(opts.badMsg, "id", id, "user_email", userEmail)
 		http.Error(w, opts.badMsg, http.StatusBadRequest)
@@ -536,8 +511,8 @@ func handleIssueArchiveToggle(w http.ResponseWriter, r *http.Request, projectID,
 }
 
 // handleArchiveIssue sets an issue's status to Archive.
-func handleArchiveIssue(w http.ResponseWriter, r *http.Request, projectID, id int) {
-	handleIssueArchiveToggle(w, r, projectID, id, archiveToggleOpts{
+func handleArchiveIssue(w http.ResponseWriter, r *http.Request, issue *Issue) {
+	handleIssueArchiveToggle(w, r, issue, archiveToggleOpts{
 		valid:      func(s IssueStatus) bool { return s != StatusArchive },
 		newStatus:  StatusArchive,
 		badMsg:     "Issue is already archived",
@@ -548,8 +523,8 @@ func handleArchiveIssue(w http.ResponseWriter, r *http.Request, projectID, id in
 }
 
 // handleUnarchiveIssue moves an archived issue back to Done status.
-func handleUnarchiveIssue(w http.ResponseWriter, r *http.Request, projectID, id int) {
-	handleIssueArchiveToggle(w, r, projectID, id, archiveToggleOpts{
+func handleUnarchiveIssue(w http.ResponseWriter, r *http.Request, issue *Issue) {
+	handleIssueArchiveToggle(w, r, issue, archiveToggleOpts{
 		valid:      func(s IssueStatus) bool { return s == StatusArchive },
 		newStatus:  StatusDone,
 		badMsg:     "Issue is not archived",
@@ -564,19 +539,12 @@ type moveIssueRequest struct {
 	AdminPassword string `json:"admin_password"`
 }
 
-func handleMoveIssue(w http.ResponseWriter, r *http.Request, projectID, id int) {
+func handleMoveIssue(w http.ResponseWriter, r *http.Request, current *Issue) {
 	updaterID := GetUserIDFromContext(r.Context())
 	userEmail := GetEmailFromContext(r.Context())
+	id := current.ID
+	projectID := current.ProjectID
 
-	current, err := GetIssueByIDInProject(r.Context(), id, projectID)
-	if err != nil {
-		writeInternalError(r.Context(), w, "GetIssueByIDInProject failed for move", err, "id", id, "project_id", projectID, "user_email", userEmail)
-		return
-	}
-	if current == nil {
-		http.Error(w, errMsgIssueNotFound, http.StatusNotFound)
-		return
-	}
 	if current.Status == StatusArchive {
 		LogWarn("Attempted to move archived issue", "id", id, "user_email", userEmail)
 		http.Error(w, "Archived issues cannot be moved", http.StatusForbidden)
@@ -694,16 +662,8 @@ func persistIssueUpdate(ctx context.Context, w http.ResponseWriter, i, current *
 }
 
 // handlePutIssue updates an existing non-archived issue, checking for conflicts via the If-Match header.
-func handlePutIssue(w http.ResponseWriter, r *http.Request, projectID, id int) {
-	current, err := GetIssueByIDInProject(r.Context(), id, projectID)
-	if err != nil {
-		writeInternalError(r.Context(), w, "GetIssueByIDInProject failed for put", err, "id", id, "project_id", projectID)
-		return
-	}
-	if current == nil {
-		http.Error(w, errMsgIssueNotFound, http.StatusNotFound)
-		return
-	}
+func handlePutIssue(w http.ResponseWriter, r *http.Request, current *Issue) {
+	id := current.ID
 
 	// Check If-Match header for optimistic locking
 	ifMatch := r.Header.Get("If-Match")
@@ -720,8 +680,8 @@ func handlePutIssue(w http.ResponseWriter, r *http.Request, projectID, id int) {
 
 	// Ensure CreatorID is not changed and persists
 	i.CreatorID = current.CreatorID
-	// Project is pinned by the URL — body cannot move an issue across projects.
-	i.ProjectID = projectID
+	// The issue stays in its project: the body cannot move it (POST .../move does).
+	i.ProjectID = current.ProjectID
 
 	// Set UpdaterID
 	updaterID := GetUserIDFromContext(r.Context())
@@ -732,7 +692,7 @@ func handlePutIssue(w http.ResponseWriter, r *http.Request, projectID, id int) {
 		return
 	}
 
-	// Archived issues are read-only — use POST /api/projects/{pId}/issues/{id}/unarchive to restore
+	// Archived issues are read-only — use POST /api/issues/{iId}/unarchive to restore
 	if current.Status == StatusArchive {
 		LogWarn("Attempted update on archived issue", "id", id, "user_email", userEmail)
 		http.Error(w, errMsgArchivedReadOnly, http.StatusForbidden)
@@ -742,7 +702,7 @@ func handlePutIssue(w http.ResponseWriter, r *http.Request, projectID, id int) {
 	// Reject attempts to archive via PUT — use POST .../archive instead
 	if i.Status == StatusArchive {
 		LogWarn("Attempted archive via PUT", "id", id, "user_email", userEmail)
-		http.Error(w, "Use POST /api/projects/{pId}/issues/{id}/archive to archive an issue", http.StatusBadRequest)
+		http.Error(w, "Use POST /api/issues/{iId}/archive to archive an issue", http.StatusBadRequest)
 		return
 	}
 
@@ -796,18 +756,10 @@ func checkIfMatchConflict(w http.ResponseWriter, current *Issue, ifMatch string)
 }
 
 // handleDeleteIssue removes an issue by its ID.
-func handleDeleteIssue(w http.ResponseWriter, r *http.Request, projectID, id int) {
+func handleDeleteIssue(w http.ResponseWriter, r *http.Request, issue *Issue) {
 	userEmail := GetEmailFromContext(r.Context())
+	id := issue.ID
 
-	issue, err := GetIssueByIDInProject(r.Context(), id, projectID)
-	if err != nil {
-		writeInternalError(r.Context(), w, "GetIssueByIDInProject failed for delete check", err, "id", id, "project_id", projectID, "user_email", userEmail)
-		return
-	}
-	if issue == nil {
-		http.Error(w, errMsgIssueNotFound, http.StatusNotFound)
-		return
-	}
 	if issue.Status == StatusArchive {
 		LogWarn("Attempted to delete archived issue", "id", id, "user_email", userEmail)
 		http.Error(w, "Archived issues cannot be deleted", http.StatusForbidden)
@@ -830,8 +782,9 @@ func handleDeleteIssue(w http.ResponseWriter, r *http.Request, projectID, id int
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// handleCreateTask handles POST /api/projects/{pId}/issues/{iId}/tasks.
-func handleCreateTask(w http.ResponseWriter, r *http.Request, _, issueID int, issue *Issue) {
+// handleCreateTask handles POST /api/issues/{iId}/tasks.
+func handleCreateTask(w http.ResponseWriter, r *http.Request, issue *Issue) {
+	issueID := issue.ID
 	var t Task
 	if !decodeAndValidate(w, r, &t, validateTask) {
 		return
@@ -863,7 +816,8 @@ func handleCreateTask(w http.ResponseWriter, r *http.Request, _, issueID int, is
 // Unlike handlePutIssue, this does not check If-Match/ETag: concurrent edits to the same
 // task are last-write-wins, the only conflict feedback being ErrTaskNotFound (404) if the
 // task was deleted by someone else first. Known/intentional, not an oversight.
-func handlePutTask(w http.ResponseWriter, r *http.Request, _, issueID, id int, issue *Issue) {
+func handlePutTask(w http.ResponseWriter, r *http.Request, issue *Issue, id int) {
+	issueID := issue.ID
 	var t Task
 	if !decodeAndValidate(w, r, &t, validateTask) {
 		return
@@ -900,7 +854,8 @@ func handlePutTask(w http.ResponseWriter, r *http.Request, _, issueID, id int, i
 
 // handlePutTaskPositions saves a reorder of an issue's tasks in one request.
 // Only positions change; no history entry is recorded.
-func handlePutTaskPositions(w http.ResponseWriter, r *http.Request, _, issueID int, issue *Issue) {
+func handlePutTaskPositions(w http.ResponseWriter, r *http.Request, issue *Issue) {
+	issueID := issue.ID
 	var updates []PositionUpdate
 	if !decodeAndValidate(w, r, &updates, validatePositionUpdates) {
 		return
@@ -927,7 +882,8 @@ func handlePutTaskPositions(w http.ResponseWriter, r *http.Request, _, issueID i
 }
 
 // handleDeleteTask removes a task.
-func handleDeleteTask(w http.ResponseWriter, r *http.Request, _, issueID, id int, issue *Issue) {
+func handleDeleteTask(w http.ResponseWriter, r *http.Request, issue *Issue, id int) {
+	issueID := issue.ID
 	if issue.Status == StatusArchive {
 		http.Error(w, "Tasks of archived issues cannot be deleted", http.StatusForbidden)
 		return
@@ -955,7 +911,8 @@ func handleDeleteTask(w http.ResponseWriter, r *http.Request, _, issueID, id int
 }
 
 // handleListHistory returns an issue's audit trail (oldest first).
-func handleListHistory(w http.ResponseWriter, r *http.Request, _, issueID int, _ *Issue) {
+func handleListHistory(w http.ResponseWriter, r *http.Request, issue *Issue) {
+	issueID := issue.ID
 	history, err := GetHistoryByIssueID(r.Context(), issueID)
 	if err != nil {
 		writeInternalError(r.Context(), w, "GetHistoryByIssueID failed", err, "issue_id", issueID)
@@ -968,7 +925,8 @@ func handleListHistory(w http.ResponseWriter, r *http.Request, _, issueID int, _
 }
 
 // handleListComments returns an issue's comments (oldest first).
-func handleListComments(w http.ResponseWriter, r *http.Request, _, issueID int, _ *Issue) {
+func handleListComments(w http.ResponseWriter, r *http.Request, issue *Issue) {
+	issueID := issue.ID
 	comments, err := GetCommentsByIssueID(r.Context(), issueID)
 	if err != nil {
 		writeInternalError(r.Context(), w, "GetCommentsByIssueID failed", err, "issue_id", issueID)
@@ -981,7 +939,8 @@ func handleListComments(w http.ResponseWriter, r *http.Request, _, issueID int, 
 }
 
 // handleCreateComment adds a comment to a non-archived issue.
-func handleCreateComment(w http.ResponseWriter, r *http.Request, _, issueID int, issue *Issue) {
+func handleCreateComment(w http.ResponseWriter, r *http.Request, issue *Issue) {
+	issueID := issue.ID
 	var c Comment
 	if !decodeAndValidate(w, r, &c, validateComment) {
 		return
@@ -1025,7 +984,8 @@ func handleCreateComment(w http.ResponseWriter, r *http.Request, _, issueID int,
 // Unlike handlePutIssue, this does not check If-Match/ETag: concurrent edits to the same
 // comment are last-write-wins, the only conflict feedback being ErrCommentNotFound (404)
 // if the comment was deleted by someone else first. Known/intentional, not an oversight.
-func handlePutComment(w http.ResponseWriter, r *http.Request, _, issueID, id int, issue *Issue) {
+func handlePutComment(w http.ResponseWriter, r *http.Request, issue *Issue, id int) {
+	issueID := issue.ID
 	var c Comment
 	if !decodeAndValidate(w, r, &c, validateComment) {
 		return
@@ -1063,7 +1023,8 @@ func handlePutComment(w http.ResponseWriter, r *http.Request, _, issueID, id int
 }
 
 // handleDeleteComment removes a comment, with the same author/admin scope as edit.
-func handleDeleteComment(w http.ResponseWriter, r *http.Request, _, issueID, id int, issue *Issue) {
+func handleDeleteComment(w http.ResponseWriter, r *http.Request, issue *Issue, id int) {
+	issueID := issue.ID
 	userEmail := GetEmailFromContext(r.Context())
 
 	if issue.Status == StatusArchive {

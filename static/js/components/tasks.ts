@@ -73,7 +73,7 @@ export function renderTasks(tasks: Task[], container: HTMLElement, currentIssue:
         if (!userCan(state.currentUser, ACTION_UPDATE_TASK)) { checkbox.checked = !checkbox.checked; return; }
         task.done = checkbox.checked;
         try {
-          await updateTask(currentIssue.project_id, currentIssue.id, task);
+          await updateTask(currentIssue.id, task);
           li.className = `task-item ${task.done ? 'done' : ''}`;
           showTaskDeadlineStatus(li, task, currentIssue);
           showNotification(task.done ? 'Task marked as done' : 'Task marked as not done');
@@ -91,7 +91,7 @@ export function renderTasks(tasks: Task[], container: HTMLElement, currentIssue:
         if (!userCan(state.currentUser, ACTION_DELETE_TASK)) return;
         if (await showConfirm('Delete Task', `Delete "${task.title}"?`, 'Delete')) {
           try {
-            await deleteTask(currentIssue.project_id, currentIssue.id, task.id);
+            await deleteTask(currentIssue.id, task.id);
             // Remove from local array to update UI immediately if needed
             const issueTasks = currentIssue.tasks ?? [];
             const index = issueTasks.findIndex(t => t.id === task.id);
@@ -163,7 +163,7 @@ export function renderTasks(tasks: Task[], container: HTMLElement, currentIssue:
           if (!userCan(state.currentUser, ACTION_UPDATE_TASK)) { cancelEdit(); return true; }
           task.title = newTitle;
           try {
-            await updateTask(currentIssue.project_id, currentIssue.id, task);
+            await updateTask(currentIssue.id, task);
             showNotification('Task updated');
             if (callbacks.onTaskUpdate) callbacks.onTaskUpdate();
           } catch (err) {
@@ -206,7 +206,7 @@ export function renderTasks(tasks: Task[], container: HTMLElement, currentIssue:
         const prevDeadline = task.deadline;
         task.deadline = deadlineInput.value || null;
         try {
-          await updateTask(currentIssue.project_id, currentIssue.id, task);
+          await updateTask(currentIssue.id, task);
           const display = bySelector(li, '.task-deadline-display');
           display.innerHTML = taskDeadlineHTML(task.deadline);
           deadlineContainer.classList.toggle('no-deadline', !task.deadline);

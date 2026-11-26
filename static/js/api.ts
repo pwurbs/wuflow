@@ -225,8 +225,8 @@ export function fetchOpenIssuesByProject(projectId: number): Promise<Issue[]> {
 /**
  * Fetch a single issue by ID. Returns { issue, etag }, or { issue: null } if it does not exist.
  */
-export async function fetchIssueById(projectId: number, id: number): Promise<{ issue: Issue | null, etag: string | null }> {
-  const res = await authFetch(`${API_URL}/projects/${projectId}/issues/${id}`);
+export async function fetchIssueById(id: number): Promise<{ issue: Issue | null, etag: string | null }> {
+  const res = await authFetch(`${API_URL}/issues/${id}`);
   if (res.status === 404) return { issue: null, etag: null };
   if (!res.ok) throw new Error(await res.text() || `Failed to fetch issue ${id}`);
   const issue = await res.json();
@@ -248,13 +248,13 @@ export async function createIssue(projectId: number, issue: IssueWrite): Promise
  * Update an issue. If etag is provided, uses If-Match header for conflict detection.
  * Returns { issue, etag, conflict } where conflict is true if 409 was returned.
  */
-export async function updateIssue(projectId: number, issue: IssueWrite & { id: number }, etag: string | null = null): Promise<{ issue: Issue | null, etag: string | null, conflict: boolean }> {
+export async function updateIssue(issue: IssueWrite & { id: number }, etag: string | null = null): Promise<{ issue: Issue | null, etag: string | null, conflict: boolean }> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (etag) {
     headers['If-Match'] = etag;
   }
 
-  const res = await authFetch(`${API_URL}/projects/${projectId}/issues/${issue.id}`, {
+  const res = await authFetch(`${API_URL}/issues/${issue.id}`, {
     method: 'PUT',
     headers,
     body: JSON.stringify(issue)
@@ -288,8 +288,8 @@ async function putPositions(url: string, positions: PositionUpdate[], failMessag
   if (!res.ok) throw new Error(await res.text() || failMessage);
 }
 
-export async function archiveIssue(projectId: number, id: number): Promise<Issue> {
-  const res = await authFetch(`${API_URL}/projects/${projectId}/issues/${id}/archive`, {
+export async function archiveIssue(id: number): Promise<Issue> {
+  const res = await authFetch(`${API_URL}/issues/${id}/archive`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: '{}'
@@ -298,8 +298,8 @@ export async function archiveIssue(projectId: number, id: number): Promise<Issue
   return await res.json();
 }
 
-export async function unarchiveIssue(projectId: number, id: number): Promise<Issue> {
-  const res = await authFetch(`${API_URL}/projects/${projectId}/issues/${id}/unarchive`, {
+export async function unarchiveIssue(id: number): Promise<Issue> {
+  const res = await authFetch(`${API_URL}/issues/${id}/unarchive`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: '{}'
@@ -308,8 +308,8 @@ export async function unarchiveIssue(projectId: number, id: number): Promise<Iss
   return await res.json();
 }
 
-export async function moveIssue(currentProjectId: number, issueId: number, newProjectId: number, adminPassword: string): Promise<{ issue: Issue, etag: string | null }> {
-  const res = await authFetch(`${API_URL}/projects/${currentProjectId}/issues/${issueId}/move`, {
+export async function moveIssue(issueId: number, newProjectId: number, adminPassword: string): Promise<{ issue: Issue, etag: string | null }> {
+  const res = await authFetch(`${API_URL}/issues/${issueId}/move`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ new_project_id: newProjectId, admin_password: adminPassword })
@@ -320,8 +320,8 @@ export async function moveIssue(currentProjectId: number, issueId: number, newPr
   return { issue, etag };
 }
 
-export async function createTask(projectId: number, issueId: number, task: TaskWrite): Promise<Task> {
-  const res = await authFetch(`${API_URL}/projects/${projectId}/issues/${issueId}/tasks`, {
+export async function createTask(issueId: number, task: TaskWrite): Promise<Task> {
+  const res = await authFetch(`${API_URL}/issues/${issueId}/tasks`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(task)
@@ -330,8 +330,8 @@ export async function createTask(projectId: number, issueId: number, task: TaskW
   return res.json();
 }
 
-export async function updateTask(projectId: number, issueId: number, task: TaskWrite & { id: number }): Promise<Task> {
-  const res = await authFetch(`${API_URL}/projects/${projectId}/issues/${issueId}/tasks/${task.id}`, {
+export async function updateTask(issueId: number, task: TaskWrite & { id: number }): Promise<Task> {
+  const res = await authFetch(`${API_URL}/issues/${issueId}/tasks/${task.id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(task)
@@ -343,17 +343,17 @@ export async function updateTask(projectId: number, issueId: number, task: TaskW
 /**
  * Save a task reorder in one request. positions: [{ id, position }, ...].
  */
-export async function updateTaskPositions(projectId: number, issueId: number, positions: PositionUpdate[]): Promise<void> {
-  await putPositions(`${API_URL}/projects/${projectId}/issues/${issueId}/tasks/positions`, positions, 'Failed to save the task order');
+export async function updateTaskPositions(issueId: number, positions: PositionUpdate[]): Promise<void> {
+  await putPositions(`${API_URL}/issues/${issueId}/tasks/positions`, positions, 'Failed to save the task order');
 }
 
-export async function deleteTask(projectId: number, issueId: number, taskId: number): Promise<void> {
-  const res = await authFetch(`${API_URL}/projects/${projectId}/issues/${issueId}/tasks/${taskId}`, { method: 'DELETE' });
+export async function deleteTask(issueId: number, taskId: number): Promise<void> {
+  const res = await authFetch(`${API_URL}/issues/${issueId}/tasks/${taskId}`, { method: 'DELETE' });
   if (!res.ok) throw new Error(await res.text() || 'Failed to delete task');
 }
 
-export async function deleteIssue(projectId: number, id: number, adminPassword: string): Promise<void> {
-  const res = await authFetch(`${API_URL}/projects/${projectId}/issues/${id}`, {
+export async function deleteIssue(id: number, adminPassword: string): Promise<void> {
+  const res = await authFetch(`${API_URL}/issues/${id}`, {
     method: 'DELETE',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ admin_password: adminPassword })
@@ -363,20 +363,20 @@ export async function deleteIssue(projectId: number, id: number, adminPassword: 
 
 // --- Issue activity: history (audit trail) + comments ---------------------
 
-export async function fetchHistory(projectId: number, issueId: number): Promise<HistoryEntry[]> {
-  const res = await authFetch(`${API_URL}/projects/${projectId}/issues/${issueId}/history`);
+export async function fetchHistory(issueId: number): Promise<HistoryEntry[]> {
+  const res = await authFetch(`${API_URL}/issues/${issueId}/history`);
   if (!res.ok) throw new Error(await res.text() || 'Failed to fetch history');
   return res.json();
 }
 
-export async function fetchComments(projectId: number, issueId: number): Promise<Comment[]> {
-  const res = await authFetch(`${API_URL}/projects/${projectId}/issues/${issueId}/comments`);
+export async function fetchComments(issueId: number): Promise<Comment[]> {
+  const res = await authFetch(`${API_URL}/issues/${issueId}/comments`);
   if (!res.ok) throw new Error(await res.text() || 'Failed to fetch comments');
   return res.json();
 }
 
-export async function createComment(projectId: number, issueId: number, body: string): Promise<Comment> {
-  const res = await authFetch(`${API_URL}/projects/${projectId}/issues/${issueId}/comments`, {
+export async function createComment(issueId: number, body: string): Promise<Comment> {
+  const res = await authFetch(`${API_URL}/issues/${issueId}/comments`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ body })
@@ -385,8 +385,8 @@ export async function createComment(projectId: number, issueId: number, body: st
   return res.json();
 }
 
-export async function updateComment(projectId: number, issueId: number, commentId: number, body: string): Promise<Comment> {
-  const res = await authFetch(`${API_URL}/projects/${projectId}/issues/${issueId}/comments/${commentId}`, {
+export async function updateComment(issueId: number, commentId: number, body: string): Promise<Comment> {
+  const res = await authFetch(`${API_URL}/issues/${issueId}/comments/${commentId}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ body })
@@ -395,8 +395,8 @@ export async function updateComment(projectId: number, issueId: number, commentI
   return res.json();
 }
 
-export async function deleteComment(projectId: number, issueId: number, commentId: number): Promise<void> {
-  const res = await authFetch(`${API_URL}/projects/${projectId}/issues/${issueId}/comments/${commentId}`, { method: 'DELETE' });
+export async function deleteComment(issueId: number, commentId: number): Promise<void> {
+  const res = await authFetch(`${API_URL}/issues/${issueId}/comments/${commentId}`, { method: 'DELETE' });
   if (!res.ok) throw new Error(await res.text() || 'Failed to delete comment');
 }
 

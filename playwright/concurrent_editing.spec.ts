@@ -140,7 +140,7 @@ test.describe('Concurrent Editing', () => {
     await expect(page.locator('#issue-id')).toHaveValue(/\d+/);
     const issueId = await page.locator('#issue-id').inputValue();
 
-    await page.route(/\/api\/projects\/\d+\/issues\/\d+$/, async route => {
+    await page.route(/\/api\/issues\/\d+$/, async route => {
       if (route.request().method() === 'PUT') await new Promise(r => setTimeout(r, 800));
       await route.continue();
     });
@@ -151,7 +151,7 @@ test.describe('Concurrent Editing', () => {
     await expect(page.locator('#confirm-modal')).toBeHidden();
     await page.unrouteAll({ behavior: 'wait' });
 
-    const res = await page.request.get(`/api/projects/1/issues/${issueId}`);
+    const res = await page.request.get(`/api/issues/${issueId}`);
     expect(res.ok()).toBe(true);
     expect(await res.json()).toMatchObject({ priority: 'High', status: 'Done' });
   });

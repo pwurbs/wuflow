@@ -63,7 +63,7 @@ export async function handleTogglePriority(issue: Issue, rerenderCallback?: Rere
   const originalPriority = issue.priority;
   issue.priority = issue.priority === PRIORITY_HIGH ? PRIORITY_NORMAL : PRIORITY_HIGH;
   try {
-    await updateIssue(issue.project_id, issue);
+    await updateIssue(issue);
     if (rerenderCallback) rerenderCallback();
   } catch (err) {
     issue.priority = originalPriority; // already reverted locally, no need for a full re-fetch
@@ -87,7 +87,7 @@ export async function handleSetAssignee(issue: Issue, user: User | null, rerende
   issue.assignee_id = user?.id ?? null;
   issue.assignee = user ?? undefined;
   try {
-    await updateIssue(issue.project_id, issue);
+    await updateIssue(issue);
     if (rerenderCallback) rerenderCallback();
   } catch (err) {
     issue.assignee_id = originalAssigneeId;
@@ -146,7 +146,7 @@ export async function saveIssueOrder(changes: OrderChange[]) {
   try {
     await Promise.all(changes
       .filter(statusChanged)
-      .map(({ issue }) => updateIssue(issue.project_id, issue)));
+      .map(({ issue }) => updateIssue(issue)));
     const positions = changes
       .filter(change => !statusChanged(change))
       .map(({ issue }) => ({ id: issue.id, position: issue.position }));
@@ -180,7 +180,7 @@ export function getListUpdates(listId: string, targetStatus: IssueStatus) {
       if (statusChanged || positionChanged) {
         if (targetStatus === STATUS_ARCHIVE) {
           issue.status = targetStatus;
-          result.archives.push(archiveIssue(issue.project_id, issue.id).then(saved => Object.assign(issue, saved)));
+          result.archives.push(archiveIssue(issue.id).then(saved => Object.assign(issue, saved)));
         } else {
           result.changes.push(applyOrderChange(issue, targetStatus, index));
         }
@@ -253,8 +253,8 @@ export function setupSectionDrop(sectionId: string, targetStatus: IssueStatus, o
       // The server's copy carries the fields it sets itself, e.g. updated_at, which the
       // Archive view groups by.
       const saved = targetStatus === STATUS_ARCHIVE
-        ? await archiveIssue(issue.project_id, issue.id)
-        : (await updateIssue(issue.project_id, issue)).issue;
+        ? await archiveIssue(issue.id)
+        : (await updateIssue(issue)).issue;
       if (saved) Object.assign(issue, saved);
       rerenderOrRefresh();
       if (onDrop) onDrop(issue);

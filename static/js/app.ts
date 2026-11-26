@@ -390,7 +390,7 @@ function viewPath() {
 }
 
 function issuePath(issue: Issue) {
-    return routePath({ view: 'issue', projectId: issue.project_id, issueId: issue.id });
+    return routePath({ view: 'issue', issueId: issue.id });
 }
 
 function isIssueUrl() {
@@ -408,7 +408,7 @@ function navigateTo(view: View) {
 function targetOf(route: Route | null): Target {
     if (route === null) return { view: 'board', projectId: null, problem: 'Page not found' };
     if (route.view === 'root') return { view: 'board', projectId: null };
-    if (route.view === 'issue') return { view: 'board', projectId: route.projectId };
+    if (route.view === 'issue') return { view: 'board', projectId: null };
     const projectId = 'projectId' in route ? route.projectId : null;
     if (!canOpenView(state.currentUser, route.view, projectId)) {
         const name = VIEW_CONFIG[route.view].nav.getAttribute('aria-label');
@@ -432,7 +432,7 @@ function selectProjectOfUrl(projectId: number | null) {
 // issue: the issue of an issue URL, null if there is none or it could not be loaded.
 function showInitialRoute(route: Route | null, issue: Issue | null) {
     const target = issue ? issueBackground(issue, entryState()) : targetOf(route);
-    if (route?.view === 'issue' && !issue) replaceEntry(routePath({ view: 'board', projectId: route.projectId }), null);
+    if (route?.view === 'issue' && !issue) replaceEntry(routePath({ view: 'root' }), null);
     selectProjectOfUrl(target.projectId);
     showView(target.view);
     if (target.problem) showNotification(target.problem, 'error');
@@ -450,7 +450,7 @@ function issueBackground(issue: Issue, entry: EntryState | null): Target {
 // project, no access: the API answers 404 to all of them).
 async function loadIssueOfUrl(route: IssueRoute): Promise<Issue | null> {
     try {
-        const { issue } = await fetchIssueById(route.projectId, route.issueId);
+        const { issue } = await fetchIssueById(route.issueId);
         if (!issue) showNotification('Issue not found', 'error');
         return issue;
     } catch (err) {
@@ -468,8 +468,7 @@ async function openIssueOfHistory(route: IssueRoute) {
 }
 
 // The issue dialog shows an issue: its URL gets an entry of its own, so Back closes the dialog.
-// An entry that has the issue's URL already (loaded with it, Forward) or that of the issue
-// before a move to another project is corrected instead.
+// An entry that has an issue's URL already (loaded with it, Forward) is corrected instead.
 function onIssueShown(issue: Issue) {
     if (isIssueUrl()) {
         replaceEntry(issuePath(issue));

@@ -127,12 +127,12 @@ test.describe('My Work', () => {
     await expect(page.locator('#status-options .custom-option')).toHaveText(['Open', 'Todo', 'Testing', 'Review', 'Done', 'Archived']);
     await page.click('#status-trigger');
 
-    // Edit and save: requests go to project B with the issue's ETag.
+    // Edit and save: requests go to the issue (in project B) with its ETag.
     const prioritySave = waitForIssueSave(page);
     await selectPriority(page, 'High');
     const priorityResp = await prioritySave;
     expect(priorityResp.status()).toBe(200);
-    expect(priorityResp.url()).toContain(`/api/projects/${projectBId}/issues/${bTestingId}`);
+    expect(priorityResp.url()).toContain(`/api/issues/${bTestingId}`);
     expect(priorityResp.request().headers()['if-match']).toBeTruthy();
 
     const labelSave = waitForIssueSave(page);
@@ -145,7 +145,8 @@ test.describe('My Work', () => {
     // My Work shows the change; the server has it in project B.
     await expect(card(page, 'inProgress', t('B testing'))).toHaveClass(/high-priority/);
     await expect(card(page, 'inProgress', t('B testing'))).not.toContainText(labelB);
-    const saved = await (await request.get(`/api/projects/${projectBId}/issues/${bTestingId}`)).json();
+    const saved = await (await request.get(`/api/issues/${bTestingId}`)).json();
+    expect(saved.project_id).toBe(projectBId);
     expect(saved.priority).toBe('High');
     expect(saved.label).toBeNull();
     expect(saved.release_id).toBe(releaseBId);

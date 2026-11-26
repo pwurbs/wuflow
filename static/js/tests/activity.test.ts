@@ -110,8 +110,8 @@ describe('Activity Component', () => {
 
   it('fetches history and comments scoped to the issue', async () => {
     await loadActivity(issue);
-    expect(api.fetchHistory).toHaveBeenCalledWith(7, 1);
-    expect(api.fetchComments).toHaveBeenCalledWith(7, 1);
+    expect(api.fetchHistory).toHaveBeenCalledWith(1);
+    expect(api.fetchComments).toHaveBeenCalledWith(1);
   });
 
   it('renders an empty state when there are no comments', async () => {
@@ -321,7 +321,7 @@ describe('Activity Component', () => {
     await new Promise(process.nextTick);
     await new Promise(process.nextTick);
 
-    expect(api.createComment).toHaveBeenCalledWith(7, 1, 'new comment');
+    expect(api.createComment).toHaveBeenCalledWith(1, 'new comment');
     expect(utils.showNotification).toHaveBeenCalledWith('Comment added');
     expect(document.querySelectorAll('.comment-item')).toHaveLength(1);
   });
@@ -590,7 +590,7 @@ describe('Activity Component', () => {
     await new Promise(process.nextTick);
     await new Promise(process.nextTick);
 
-    expect(api.deleteComment).toHaveBeenCalledWith(7, 1, 1);
+    expect(api.deleteComment).toHaveBeenCalledWith(1, 1);
     expect(utils.showNotification).toHaveBeenCalledWith('Comment deleted');
     expect(document.querySelectorAll('.comment-item')).toHaveLength(0);
   });
@@ -626,7 +626,7 @@ describe('Activity Component', () => {
     await new Promise(process.nextTick);
     await new Promise(process.nextTick);
 
-    expect(api.updateComment).toHaveBeenCalledWith(7, 1, 1, 'edited text');
+    expect(api.updateComment).toHaveBeenCalledWith(1, 1, 'edited text');
     expect(utils.showNotification).toHaveBeenCalledWith('Comment updated');
     // Re-rendered from the refreshed comment list, with the edited marker shown.
     expect(bySelector(document, '.comment-body').innerHTML).toContain('edited text');
@@ -835,7 +835,7 @@ describe('Activity Component', () => {
       key(textarea, 'Enter', { ctrlKey: true });
       await tick();
 
-      expect(api.updateComment).toHaveBeenCalledWith(7, 1, 1, 'changed');
+      expect(api.updateComment).toHaveBeenCalledWith(1, 1, 'changed');
     });
 
     it('cancels an edited comment with Escape or ✕, asking only when the text was changed', async () => {
@@ -872,7 +872,7 @@ describe('Activity Component', () => {
       expect(draft.changed()).toBe(true);
 
       expect(await draft.save()).toBe(true);
-      expect(api.createComment).toHaveBeenCalledWith(7, 1, 'draft');
+      expect(api.createComment).toHaveBeenCalledWith(1, 'draft');
       expect(getOpenCommentDraft()).toBeNull();
     });
 
@@ -965,7 +965,7 @@ describe('Activity Component', () => {
       ]);
       await refreshHistory();
 
-      expect(api.fetchHistory).toHaveBeenCalledWith(7, 1);
+      expect(api.fetchHistory).toHaveBeenCalledWith(1);
       expect(document.querySelectorAll('.history-item')).toHaveLength(1);
     });
 

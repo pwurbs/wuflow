@@ -112,7 +112,8 @@ paste. Base: `.github/release_template.md`:
   changelog; only a prefix the section heading already says (`Security:`, `Docs:`) is dropped.
   Drop empty sections.
 - Breaking Changes: for a change that needs action after the upgrade, one line saying what to do;
-  it repeats an entry from another section.
+  it repeats an entry from another section. A changelog line with the prefix `Breaking:` goes
+  here without the prefix, and under its own section too.
 - New Features: only new functions users see in the app; Helm chart lines go under Maintenance.
 
 Checkpoint: the user creates the release with tag `vX.Y.Z` on main. Then check both:

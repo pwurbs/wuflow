@@ -219,7 +219,7 @@ test.describe('Issue Edit Modal Behavior', () => {
 
     // Hold the single-issue GET for 1.5 s; the modal must not depend on it to paint.
     let released = false;
-    await page.route(/\/api\/projects\/\d+\/issues\/\d+$/, async route => {
+    await page.route(/\/api\/issues\/\d+$/, async route => {
       if (route.request().method() !== 'GET') return route.continue();
       await new Promise(r => setTimeout(r, 1500));
       released = true;
@@ -246,7 +246,7 @@ test.describe('Issue Edit Modal Behavior', () => {
     // Hold the PUT like a slow connection.
     let release!: () => void;
     const held = new Promise<void>(r => { release = r; });
-    await page.route(/\/api\/projects\/\d+\/issues\/\d+$/, async route => {
+    await page.route(/\/api\/issues\/\d+$/, async route => {
       if (route.request().method() !== 'PUT') return route.continue();
       await held;
       await route.continue();
@@ -278,7 +278,7 @@ test.describe('Issue Edit Modal Behavior', () => {
 
     let release!: () => void;
     const held = new Promise<void>(r => { release = r; });
-    await page.route(/\/api\/projects\/\d+\/issues\/\d+$/, async route => {
+    await page.route(/\/api\/issues\/\d+$/, async route => {
       if (route.request().method() !== 'PUT') return route.continue();
       await held;
       await route.continue();
@@ -342,7 +342,7 @@ test.describe('Issue Edit Modal Behavior', () => {
 
     // Slow connection: the refreshed lists and the issue check arrive late, so the card is
     // still the one from the in-modal save when the issue is opened again.
-    await page.route(/\/api\/projects\/\d+\/issues\/(active|\d+)$/, async route => {
+    await page.route(/\/api\/(projects\/\d+\/issues\/active|issues\/\d+)$/, async route => {
       if (route.request().method() !== 'GET') return route.continue();
       await new Promise(r => setTimeout(r, 1500));
       await route.continue();
@@ -365,7 +365,7 @@ test.describe('Issue Edit Modal Behavior', () => {
 
     let release!: () => void;
     const held = new Promise<void>(r => { release = r; });
-    await page.route(/\/api\/projects\/\d+\/issues\/\d+$/, async route => {
+    await page.route(/\/api\/issues\/\d+$/, async route => {
       if (route.request().method() !== 'PUT') return route.continue();
       await held;
       await route.continue();

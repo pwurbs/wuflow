@@ -484,7 +484,7 @@
       },
       "IssueWriteRequest": {
         "type": "object",
-        "description": "Used for both create (POST) and update (PUT). Project is determined by the URL's :pId — any project_id in the body is ignored.",
+        "description": "Used for both create (POST /projects/{pId}/issues) and update (PUT /issues/{iId}). Any project_id in the body is ignored: on create the URL's {pId} is the project, on update the issue stays in its project (POST /issues/{iId}/move moves it).",
         "properties": {
           "title": {
             "type": "string",
@@ -619,7 +619,7 @@
       },
       "CommentRequest": {
         "type": "object",
-        "description": "Body for both create and update; used with POST and PUT /projects/{pId}/issues/{iId}/comments.",
+        "description": "Body for both create and update; used with POST /issues/{iId}/comments and PUT /issues/{iId}/comments/{id}.",
         "properties": {
           "body": {
             "type": "string",
@@ -1279,7 +1279,7 @@
       ],
       "put": {
         "summary": "Reorder issues",
-        "description": "Saves the new order of several issues in one request. Only position changes: no other field, no history entry, no updated_at/ETag change. Status changes use PUT /projects/{pId}/issues/{id}.",
+        "description": "Saves the new order of several issues in one request. Only position changes: no other field, no history entry, no updated_at/ETag change. Status changes use PUT /issues/{iId}.",
         "tags": [
           "Issues"
         ],
@@ -1309,19 +1309,10 @@
         }
       }
     },
-    "/projects/{pId}/issues/{id}": {
+    "/issues/{iId}": {
       "parameters": [
         {
-          "name": "pId",
-          "in": "path",
-          "required": true,
-          "description": "Project ID",
-          "schema": {
-            "type": "integer"
-          }
-        },
-        {
-          "name": "id",
+          "name": "iId",
           "in": "path",
           "required": true,
           "description": "Issue ID",
@@ -1348,7 +1339,7 @@
             "description": "Unauthorized"
           },
           "404": {
-            "description": "Issue not found in this project"
+            "description": "Issue not found"
           }
         }
       },
@@ -1387,7 +1378,7 @@
             "description": "Forbidden - issue is archived"
           },
           "404": {
-            "description": "Issue not found in this project"
+            "description": "Issue not found"
           }
         }
       },
@@ -1420,24 +1411,15 @@
             "description": "Forbidden - not an admin or sysadmin, or issue is archived"
           },
           "404": {
-            "description": "Issue not found in this project"
+            "description": "Issue not found"
           }
         }
       }
     },
-    "/projects/{pId}/issues/{id}/archive": {
+    "/issues/{iId}/archive": {
       "parameters": [
         {
-          "name": "pId",
-          "in": "path",
-          "required": true,
-          "description": "Project ID",
-          "schema": {
-            "type": "integer"
-          }
-        },
-        {
-          "name": "id",
+          "name": "iId",
           "in": "path",
           "required": true,
           "description": "Issue ID",
@@ -1472,24 +1454,15 @@
             "description": "Forbidden - not an admin or sysadmin"
           },
           "404": {
-            "description": "Issue not found in this project"
+            "description": "Issue not found"
           }
         }
       }
     },
-    "/projects/{pId}/issues/{id}/unarchive": {
+    "/issues/{iId}/unarchive": {
       "parameters": [
         {
-          "name": "pId",
-          "in": "path",
-          "required": true,
-          "description": "Project ID",
-          "schema": {
-            "type": "integer"
-          }
-        },
-        {
-          "name": "id",
+          "name": "iId",
           "in": "path",
           "required": true,
           "description": "Issue ID",
@@ -1524,24 +1497,15 @@
             "description": "Forbidden - not an admin or sysadmin"
           },
           "404": {
-            "description": "Issue not found in this project"
+            "description": "Issue not found"
           }
         }
       }
     },
-    "/projects/{pId}/issues/{id}/move": {
+    "/issues/{iId}/move": {
       "parameters": [
         {
-          "name": "pId",
-          "in": "path",
-          "required": true,
-          "description": "Project ID (current project of the issue)",
-          "schema": {
-            "type": "integer"
-          }
-        },
-        {
-          "name": "id",
+          "name": "iId",
           "in": "path",
           "required": true,
           "description": "Issue ID",
@@ -1597,22 +1561,13 @@
             "description": "Forbidden - not an admin or sysadmin, or issue is archived"
           },
           "404": {
-            "description": "Issue not found in this project"
+            "description": "Issue not found"
           }
         }
       }
     },
-    "/projects/{pId}/issues/{iId}/tasks": {
+    "/issues/{iId}/tasks": {
       "parameters": [
-        {
-          "name": "pId",
-          "in": "path",
-          "required": true,
-          "description": "Project ID",
-          "schema": {
-            "type": "integer"
-          }
-        },
         {
           "name": "iId",
           "in": "path",
@@ -1654,22 +1609,13 @@
             "description": "Forbidden - parent issue is archived"
           },
           "404": {
-            "description": "Project or issue not found, or issue is not in this project"
+            "description": "Issue not found"
           }
         }
       }
     },
-    "/projects/{pId}/issues/{iId}/tasks/positions": {
+    "/issues/{iId}/tasks/positions": {
       "parameters": [
-        {
-          "name": "pId",
-          "in": "path",
-          "required": true,
-          "description": "Project ID",
-          "schema": {
-            "type": "integer"
-          }
-        },
         {
           "name": "iId",
           "in": "path",
@@ -1710,22 +1656,13 @@
             "description": "Forbidden - parent issue is archived"
           },
           "404": {
-            "description": "A task is not under this issue, or issue not in this project (nothing is saved)"
+            "description": "Issue not found, or a task is not under this issue (nothing is saved)"
           }
         }
       }
     },
-    "/projects/{pId}/issues/{iId}/tasks/{id}": {
+    "/issues/{iId}/tasks/{id}": {
       "parameters": [
-        {
-          "name": "pId",
-          "in": "path",
-          "required": true,
-          "description": "Project ID",
-          "schema": {
-            "type": "integer"
-          }
-        },
         {
           "name": "iId",
           "in": "path",
@@ -1776,7 +1713,7 @@
             "description": "Forbidden - parent issue is archived"
           },
           "404": {
-            "description": "Task not under this issue, or issue not in this project"
+            "description": "Issue not found, or task not under this issue"
           }
         }
       },
@@ -1794,22 +1731,13 @@
             "description": "Forbidden - parent issue is archived"
           },
           "404": {
-            "description": "Task not under this issue, or issue not in this project"
+            "description": "Issue not found, or task not under this issue"
           }
         }
       }
     },
-    "/projects/{pId}/issues/{iId}/history": {
+    "/issues/{iId}/history": {
       "parameters": [
-        {
-          "name": "pId",
-          "in": "path",
-          "required": true,
-          "description": "Project ID",
-          "schema": {
-            "type": "integer"
-          }
-        },
         {
           "name": "iId",
           "in": "path",
@@ -1841,22 +1769,13 @@
             "description": "Unauthorized"
           },
           "404": {
-            "description": "Project or issue not found, or issue is not in this project"
+            "description": "Issue not found"
           }
         }
       }
     },
-    "/projects/{pId}/issues/{iId}/comments": {
+    "/issues/{iId}/comments": {
       "parameters": [
-        {
-          "name": "pId",
-          "in": "path",
-          "required": true,
-          "description": "Project ID",
-          "schema": {
-            "type": "integer"
-          }
-        },
         {
           "name": "iId",
           "in": "path",
@@ -1888,7 +1807,7 @@
             "description": "Unauthorized"
           },
           "404": {
-            "description": "Project or issue not found, or issue is not in this project"
+            "description": "Issue not found"
           }
         }
       },
@@ -1926,22 +1845,13 @@
             "description": "Forbidden - issue is archived"
           },
           "404": {
-            "description": "Project or issue not found, or issue is not in this project"
+            "description": "Issue not found"
           }
         }
       }
     },
-    "/projects/{pId}/issues/{iId}/comments/{id}": {
+    "/issues/{iId}/comments/{id}": {
       "parameters": [
-        {
-          "name": "pId",
-          "in": "path",
-          "required": true,
-          "description": "Project ID",
-          "schema": {
-            "type": "integer"
-          }
-        },
         {
           "name": "iId",
           "in": "path",

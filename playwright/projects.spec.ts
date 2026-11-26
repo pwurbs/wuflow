@@ -512,8 +512,9 @@ test.describe('Issues with Projects', () => {
 // The UI tests above prove users don't *see* leakage. These tests prove the
 // back door is also closed: an authenticated admin who hand-crafts a request
 // against the wrong project URL must be rejected. The defence lives in the
-// SQL WHERE clauses of GetIssueByIDInProject / GetReleaseByIDInProject /
-// DeleteLabel — these tests exercise it end-to-end.
+// SQL WHERE clauses of GetReleaseByIDInProject / DeleteLabel — these tests
+// exercise it end-to-end. Single issues have no project in their URL
+// (/api/issues/{id}), so there is no wrong project URL for them.
 // ---------------------------------------------------------------------------
 
 test.describe('Project-scoped API isolation', () => {
@@ -534,44 +535,21 @@ test.describe('Project-scoped API isolation', () => {
     labelId = await createLabelViaAPI(ctx, 1, `IsoLbl${Date.now().toString().slice(-4)}`);
   });
 
-  // --- Issue boundary ------------------------------------------------------
+  // --- Issue paths without project ------------------------------------------
 
-  test('GET issue via wrong project URL returns 404', async ({ page }) => {
-    const res = await page.request.get(`/api/projects/${pOther}/issues/${issueId}`);
-    expect(res.status()).toBe(404);
-  });
-
-  test('PUT issue via wrong project URL returns 404', async ({ page }) => {
-    const res = await page.request.put(`/api/projects/${pOther}/issues/${issueId}`, {
-      data: { title: 'hacked', status: 'Open', priority: 'Normal' },
-    });
-    expect(res.status()).toBe(404);
-  });
-
-  test('DELETE issue via wrong project URL returns 404', async ({ page }) => {
-    const res = await page.request.delete(`/api/projects/${pOther}/issues/${issueId}`);
-    expect(res.status()).toBe(404);
-  });
-
-  test('POST issue archive via wrong project URL returns 404', async ({ page }) => {
-    const res = await page.request.post(`/api/projects/${pOther}/issues/${issueId}/archive`, {
-      headers: { 'Content-Type': 'application/json' },
-      data: {},
-    });
-    expect(res.status()).toBe(404);
-  });
-
-  test('POST issue unarchive via wrong project URL returns 404', async ({ page }) => {
-    // Archive in the correct project first so unarchive is a valid operation.
-    const arch = await page.request.post(`/api/projects/1/issues/${issueId}/archive`, {
-      headers: { 'Content-Type': 'application/json' }, data: {},
-    });
-    expect(arch.status()).toBe(200);
-
-    const res = await page.request.post(`/api/projects/${pOther}/issues/${issueId}/unarchive`, {
-      headers: { 'Content-Type': 'application/json' }, data: {},
-    });
-    expect(res.status()).toBe(404);
+  test('single issues have no project-scoped URL: the old paths reach no handler', async ({ page }) => {
+    const base = `/api/projects/1/issues/${issueId}`;
+    const before = await (await page.request.get(`/api/issues/${issueId}`)).json();
+    expect((await page.request.get(base)).status()).toBe(404);
+    expect((await page.request.get(`${base}/comments`)).status()).toBe(404);
+    // Other methods match only the app's "GET /" by path, so the server answers 405.
+    expect((await page.request.put(base, { data: { title: 'x', status: 'Open' } })).status()).toBe(405);
+    expect((await page.request.delete(base)).status()).toBe(405);
+    expect((await page.request.post(`${base}/archive`, { data: {} })).status()).toBe(405);
+    // The issue itself is untouched and reachable under its own URL.
+    const res = await page.request.get(`/api/issues/${issueId}`);
+    expect(res.status()).toBe(200);
+    expect(await res.json()).toMatchObject({ title: before.title, status: 'Open' });
   });
 
   // --- Release boundary ----------------------------------------------------
@@ -635,14 +613,13 @@ test.describe('Project-scoped API isolation', () => {
     expect(issue.project_id).toBe(1);
   });
 
-  test('PUT update issue: URL project_id wins over body project_id', async ({ page }) => {
-    const res = await page.request.put(`/api/projects/1/issues/${issueId}`, {
+  test('PUT update issue: the issue keeps its project, body project_id is ignored', async ({ page }) => {
+    const res = await page.request.put(`/api/issues/${issueId}`, {
       data: { title: 'still-in-1', status: 'Open', priority: 'Normal', project_id: pOther },
     });
     expect(res.status()).toBe(200);
 
-    // Re-fetch via the original (correct) project URL — must still be there.
-    const check = await page.request.get(`/api/projects/1/issues/${issueId}`);
+    const check = await page.request.get(`/api/issues/${issueId}`);
     expect(check.status()).toBe(200);
     const issue = await check.json();
     expect(issue.project_id).toBe(1);

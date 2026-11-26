@@ -1031,7 +1031,7 @@ func TestIsAppPath(t *testing.T) {
 	for _, p := range []string{
 		"/", "/my-work", "/system-settings",
 		"/projects/1/board", "/projects/1/backlog", "/projects/1/archive", "/projects/1/releases", "/projects/1/settings",
-		"/projects/7/issues/42", "/projects/123456789012345/issues/123456789012345",
+		"/issues/42", "/issues/123456789012345",
 	} {
 		if !isAppPath(p) {
 			t.Errorf("isAppPath(%q) = false, want true", p)
@@ -1039,7 +1039,8 @@ func TestIsAppPath(t *testing.T) {
 	}
 	for _, p := range []string{
 		"", "/my-work/", "/system-settings/", "/system-settings/users", "/projects", "/my-work?x=1", "/projects/1/board/", "/projects/1", "/projects/1/", "/projects/1/issues", "/projects/1/issues/",
-		"/projects/0/board", "/projects/01/board", "/projects/x/board", "/projects/-1/board", "/projects/1/issues/0",
+		"/projects/0/board", "/projects/01/board", "/projects/x/board", "/projects/-1/board",
+		"/projects/7/issues/42", "/issues", "/issues/", "/issues/0", "/issues/042", "/issues/1234567890123456", "/issues/42/", "/issues/42/comments",
 		"/projects/1234567890123456/board", "/projects/1/Board", "/projects/1/unknown", "/projects/1/project-settings",
 		"/projects/1%2Fboard", "/projects/%31/board", "/projects/١/board",
 		"/index.html", "/login", "/api/projects", "/assets/app-AbC1.js", "/projects/1/assets/app-AbC1.js",
@@ -1078,7 +1079,7 @@ func TestStaticAppPaths(t *testing.T) {
 		return rr
 	}
 
-	for _, p := range []string{"/my-work", "/system-settings", "/projects/1/board", "/projects/2/backlog", "/projects/2/archive", "/projects/2/releases", "/projects/2/settings", "/projects/2/issues/42"} {
+	for _, p := range []string{"/my-work", "/system-settings", "/projects/1/board", "/projects/2/backlog", "/projects/2/archive", "/projects/2/releases", "/projects/2/settings", "/issues/42"} {
 		t.Run(p, func(t *testing.T) { assertAppPage(t, get, p, etags["/index.html"]) })
 	}
 
@@ -1112,7 +1113,8 @@ func assertAppPage(t *testing.T, get func(path string, auth bool, ifNoneMatch st
 // in particular a path that could lead to another site, gets the plain login page.
 func TestLoginLocation(t *testing.T) {
 	tests := []struct{ path, want string }{
-		{"/projects/2/issues/5", "/login?next=%2Fprojects%2F2%2Fissues%2F5"},
+		{"/issues/5", "/login?next=%2Fissues%2F5"},
+		{"/projects/2/issues/5", "/login"},
 		{"/my-work", "/login?next=%2Fmy-work"},
 		{"/projects/1/settings", "/login?next=%2Fprojects%2F1%2Fsettings"},
 		{"/", "/login"},
@@ -1160,12 +1162,12 @@ func TestStaticRoutesLoginRedirect(t *testing.T) {
 func TestServeAppPathsKeepsRequest(t *testing.T) {
 	var served string
 	handler := serveAppPaths(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { served = r.URL.Path }))
-	req := httptest.NewRequest("GET", "/projects/3/issues/9", nil)
+	req := httptest.NewRequest("GET", "/issues/9", nil)
 	handler.ServeHTTP(httptest.NewRecorder(), req)
 	if served != "/" {
 		t.Errorf("served path = %q, want /", served)
 	}
-	if req.URL.Path != "/projects/3/issues/9" {
+	if req.URL.Path != "/issues/9" {
 		t.Errorf("request path changed to %q", req.URL.Path)
 	}
 }

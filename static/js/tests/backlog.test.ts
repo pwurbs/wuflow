@@ -253,7 +253,7 @@ describe('Backlog Component', () => {
       assert(onTogglePriority);
       await onTogglePriority();
 
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({ priority: 'High' }));
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({ priority: 'High' }));
       expect(rerenderActiveView).toHaveBeenCalled();
     });
 
@@ -270,7 +270,7 @@ describe('Backlog Component', () => {
       assert(onAssignToMe);
       await onAssignToMe();
 
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({ assignee_id: 5 }));
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({ assignee_id: 5 }));
       expect(rerenderActiveView).toHaveBeenCalled();
     });
   });
@@ -370,7 +370,7 @@ describe('Backlog Component', () => {
 
       await new Promise(resolve => setTimeout(resolve, 0));
 
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({ id: 99, release_id: 1 }));
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({ id: 99, release_id: 1 }));
     });
 
     it('shows an error and redraws the backlog when a drop onto a release lane fails', async () => {
@@ -498,7 +498,7 @@ describe('Backlog Component', () => {
       todoSection.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
 
       await vi.waitFor(() => expect(rerenderActiveView).toHaveBeenCalled());
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({ id: 7 }));
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({ id: 7 }));
       // The old status is back after the failure, so the re-render shows the card in Open again
       expect(issue).toMatchObject({ status: 'Open', planned_dates: ['2026-10-12'] });
       expect(refreshApp).toHaveBeenCalled();
@@ -527,7 +527,7 @@ describe('Backlog Component', () => {
       await new Promise(resolve => setTimeout(resolve, 0));
 
       // Planned dates change only in the planning sidebar or the issue modal, never by a status move.
-      expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({
         id: 99,
         status: 'Open',
         planned_dates: ['2026-10-20']

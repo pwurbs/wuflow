@@ -352,7 +352,7 @@ func TestDBErrors(t *testing.T) {
 		{"DeleteProject", func() error { return DeleteProject(context.Background(), 1) }},
 		{"GetProjectByID", func() error { _, err := GetProjectByID(context.Background(), 1); return err }},
 		{"CountIssuesByProject", func() error { _, err := CountIssuesByProject(context.Background(), 1); return err }},
-		{"GetIssueByIDInProject", func() error { _, err := GetIssueByIDInProject(context.Background(), 1, 1); return err }},
+		{"GetAccessibleIssue", func() error { _, err := GetAccessibleIssue(context.Background(), 1, 1); return err }},
 		{"GetReleaseByIDInProject", func() error { _, err := GetReleaseByIDInProject(context.Background(), 1, 1); return err }},
 		{"UserExists", func() error { _, err := UserExists(context.Background(), 1); return err }},
 		{"UserExistsAndActive", func() error { _, err := UserExistsAndActive(context.Background(), 1); return err }},
@@ -1727,6 +1727,35 @@ func TestReleaseExistsInProject(t *testing.T) {
 	}
 	if notExists {
 		t.Error("expected release NOT to exist in wrong project")
+	}
+}
+
+// GetAccessibleIssue finds an issue by its ID alone, but only if its project is
+// one the user may access; any other issue is indistinguishable from a missing one.
+func TestGetAccessibleIssue(t *testing.T) {
+	setupTestDB()
+	defer teardownTestDB()
+	ctx := context.Background()
+
+	if issue, err := GetAccessibleIssue(ctx, 1, 999); err != nil || issue != nil {
+		t.Errorf("missing issue: got %v (err %v), want nil", issue, err)
+	}
+
+	visible := &Issue{Title: testIssueTitle, Status: StatusOpen, ProjectID: DefaultProjectID}
+	if err := CreateIssue(ctx, visible); err != nil {
+		t.Fatal(err)
+	}
+	got, err := GetAccessibleIssue(ctx, 1, visible.ID)
+	if err != nil || got == nil || got.Title != testIssueTitle || got.ProjectID != DefaultProjectID {
+		t.Fatalf("accessible issue: got %+v (err %v)", got, err)
+	}
+
+	hiddenID := createIssueOutsideAccessibleProjects(t)
+	if stored, _ := GetIssueByID(ctx, hiddenID); stored == nil {
+		t.Fatal("test setup: the hidden issue must exist")
+	}
+	if issue, err := GetAccessibleIssue(ctx, 1, hiddenID); err != nil || issue != nil {
+		t.Errorf("issue outside the accessible projects: got %v (err %v), want nil", issue, err)
 	}
 }
 

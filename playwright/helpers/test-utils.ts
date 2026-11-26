@@ -291,8 +291,8 @@ export async function createIssueViaAPI(
 }
 
 /** Deletes an issue via API, as cleanup for an issue other tests would otherwise count. */
-export async function deleteIssueViaAPI(request: APIRequestContext, projectId: number, issueId: number, adminPassword: string): Promise<void> {
-  const res = await request.delete(`/api/projects/${projectId}/issues/${issueId}`, { data: { admin_password: adminPassword } });
+export async function deleteIssueViaAPI(request: APIRequestContext, issueId: number, adminPassword: string): Promise<void> {
+  const res = await request.delete(`/api/issues/${issueId}`, { data: { admin_password: adminPassword } });
   expect(res.status()).toBe(204);
 }
 

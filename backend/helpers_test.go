@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -34,6 +35,33 @@ func withTestRole(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// createIssueOutsideAccessibleProjects creates an issue whose project is not among
+// accessibleProjects: today every existing project is accessible, so the issue points
+// to a project that does not exist (foreign keys off on one connection for that).
+func createIssueOutsideAccessibleProjects(t *testing.T) int {
+	t.Helper()
+	ctx := context.Background()
+	issue := &Issue{Title: "Hidden", Status: StatusTodo, ProjectID: DefaultProjectID}
+	if err := CreateIssue(ctx, issue); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := DB.Conn(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	for _, stmt := range []string{"PRAGMA foreign_keys = OFF", "UPDATE issues SET project_id = 999 WHERE id = ?", "PRAGMA foreign_keys = ON"} {
+		args := []any{}
+		if strings.Contains(stmt, "?") {
+			args = append(args, issue.ID)
+		}
+		if _, err := conn.ExecContext(ctx, stmt, args...); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	return issue.ID
 }
 
 // --- My Work (GET /api/me/issues): test data shared by db_test.go and handlers_test.go ---

@@ -268,7 +268,7 @@ type routeRegistrar interface {
 
 // registerAPIRoutes is the canonical API table: every line below is method, path,
 // factory-wrapped handler. Method dispatch (and 405 responses) is delegated to
-// the mux. Literal segments like /issues/active take priority over /issues/{id}
+// the mux. Literal segments like /tasks/positions take priority over /tasks/{id}
 // automatically (Go 1.22 mux behavior).
 func registerAPIRoutes(mux routeRegistrar, version string, commonAPI, authAPI func(http.Handler) http.Handler) {
 	hf := func(method, pattern string, h http.HandlerFunc, wrap func(http.Handler) http.Handler) {
@@ -303,18 +303,20 @@ func registerAPIRoutes(mux routeRegistrar, version string, commonAPI, authAPI fu
 	hf("PUT", "/api/projects/{pId}", withProject(ActionUpdateProject, handleUpdateProject), authAPI)
 	hf("DELETE", "/api/projects/{pId}", withProject(ActionDeleteProject, handleDeleteProject), authAPI)
 
-	// --- Project-scoped issues (literals before wildcards by Go 1.22 priority) -
+	// --- Issue lists, create and reorder of a project ------------------------
 	hf("GET", "/api/projects/{pId}/issues/active", withProject(ActionListIssues, handleProjectActiveIssues), authAPI)
 	hf("GET", "/api/projects/{pId}/issues/archived", withProject(ActionListIssues, handleProjectArchivedIssues), authAPI)
 	hf("GET", "/api/projects/{pId}/issues/open", withProject(ActionListIssues, handleProjectOpenIssues), authAPI)
 	hf("POST", "/api/projects/{pId}/issues", withProject(ActionCreateIssue, handleCreateIssue), authAPI)
 	hf("PUT", "/api/projects/{pId}/issues/positions", withProject(ActionUpdateIssue, handlePutIssuePositions), authAPI)
-	hf("GET", "/api/projects/{pId}/issues/{id}", withProjectResource(ActionGetIssue, handleGetIssue), authAPI) //NOSONAR, ignore double string warning
-	hf("PUT", "/api/projects/{pId}/issues/{id}", withProjectResource(ActionUpdateIssue, handlePutIssue), authAPI)
-	hf("DELETE", "/api/projects/{pId}/issues/{id}", withProjectResource(ActionDeleteIssue, handleDeleteIssue), authAPI)
-	hf("POST", "/api/projects/{pId}/issues/{id}/archive", withProjectResource(ActionArchiveIssue, handleArchiveIssue), authAPI)
-	hf("POST", "/api/projects/{pId}/issues/{id}/unarchive", withProjectResource(ActionUnarchiveIssue, handleUnarchiveIssue), authAPI)
-	hf("POST", "/api/projects/{pId}/issues/{id}/move", withProjectResource(ActionMoveIssue, handleMoveIssue), authAPI)
+
+	// --- Single issues: no project in the path, an issue keeps its URL when it moves
+	hf("GET", "/api/issues/{iId}", withIssue(ActionGetIssue, handleGetIssue), authAPI) //NOSONAR, ignore double string warning
+	hf("PUT", "/api/issues/{iId}", withIssue(ActionUpdateIssue, handlePutIssue), authAPI)
+	hf("DELETE", "/api/issues/{iId}", withIssue(ActionDeleteIssue, handleDeleteIssue), authAPI)
+	hf("POST", "/api/issues/{iId}/archive", withIssue(ActionArchiveIssue, handleArchiveIssue), authAPI)
+	hf("POST", "/api/issues/{iId}/unarchive", withIssue(ActionUnarchiveIssue, handleUnarchiveIssue), authAPI)
+	hf("POST", "/api/issues/{iId}/move", withIssue(ActionMoveIssue, handleMoveIssue), authAPI)
 
 	// --- Project-scoped labels ------------------------------------------------
 	hf("GET", "/api/projects/{pId}/labels", withProject(ActionListLabels, handleListLabels), authAPI)
@@ -334,18 +336,18 @@ func registerAPIRoutes(mux routeRegistrar, version string, commonAPI, authAPI fu
 	hf("POST", "/api/projects/{pId}/releases/{id}/release", withProjectResource(ActionTriggerRelease, handleTriggerRelease), authAPI)
 	hf("POST", "/api/projects/{pId}/releases/{id}/reopen", withProjectResource(ActionTriggerRelease, handleReopenRelease), authAPI)
 
-	// --- Project- and issue-scoped tasks --------------------------------------
-	hf("POST", "/api/projects/{pId}/issues/{iId}/tasks", withIssue(ActionCreateTask, handleCreateTask), authAPI)
-	hf("PUT", "/api/projects/{pId}/issues/{iId}/tasks/positions", withIssue(ActionUpdateTask, handlePutTaskPositions), authAPI)
-	hf("PUT", "/api/projects/{pId}/issues/{iId}/tasks/{id}", withIssueResource(ActionUpdateTask, handlePutTask), authAPI)
-	hf("DELETE", "/api/projects/{pId}/issues/{iId}/tasks/{id}", withIssueResource(ActionDeleteTask, handleDeleteTask), authAPI)
+	// --- Issue-scoped tasks ---------------------------------------------------
+	hf("POST", "/api/issues/{iId}/tasks", withIssue(ActionCreateTask, handleCreateTask), authAPI)
+	hf("PUT", "/api/issues/{iId}/tasks/positions", withIssue(ActionUpdateTask, handlePutTaskPositions), authAPI)
+	hf("PUT", "/api/issues/{iId}/tasks/{id}", withIssueResource(ActionUpdateTask, handlePutTask), authAPI)
+	hf("DELETE", "/api/issues/{iId}/tasks/{id}", withIssueResource(ActionDeleteTask, handleDeleteTask), authAPI)
 
-	// --- Project- and issue-scoped history + comments -------------------------
-	hf("GET", "/api/projects/{pId}/issues/{iId}/history", withIssue(ActionListHistory, handleListHistory), authAPI)
-	hf("GET", "/api/projects/{pId}/issues/{iId}/comments", withIssue(ActionListComments, handleListComments), authAPI)
-	hf("POST", "/api/projects/{pId}/issues/{iId}/comments", withIssue(ActionCreateComment, handleCreateComment), authAPI)
-	hf("PUT", "/api/projects/{pId}/issues/{iId}/comments/{id}", withIssueResource(ActionUpdateComment, handlePutComment), authAPI)
-	hf("DELETE", "/api/projects/{pId}/issues/{iId}/comments/{id}", withIssueResource(ActionDeleteComment, handleDeleteComment), authAPI)
+	// --- Issue-scoped history + comments --------------------------------------
+	hf("GET", "/api/issues/{iId}/history", withIssue(ActionListHistory, handleListHistory), authAPI)
+	hf("GET", "/api/issues/{iId}/comments", withIssue(ActionListComments, handleListComments), authAPI)
+	hf("POST", "/api/issues/{iId}/comments", withIssue(ActionCreateComment, handleCreateComment), authAPI)
+	hf("PUT", "/api/issues/{iId}/comments/{id}", withIssueResource(ActionUpdateComment, handlePutComment), authAPI)
+	hf("DELETE", "/api/issues/{iId}/comments/{id}", withIssueResource(ActionDeleteComment, handleDeleteComment), authAPI)
 
 	// --- Misc -----------------------------------------------------------------
 	hf("GET", "/api/version", HandleGetVersion(version), authAPI)
@@ -403,10 +405,10 @@ func loginLocation(escapedPath string) string {
 }
 
 // appPathPattern and appGlobalPaths are the URL scheme of the app (docs/frontend.md "Routing"):
-// /, /projects/{id}/{view}, /projects/{id}/issues/{id} and the views without a project. Mirror of
+// /, /projects/{id}/{view}, /issues/{id} and the views without a project. Mirror of
 // APP_PATH and GLOBAL_VIEWS in static/js/routes.ts: change both together. \d is ASCII only in
 // Go regexps.
-var appPathPattern = regexp.MustCompile(`^/(?:projects/([1-9]\d{0,14})/(?:issues/([1-9]\d{0,14})|([a-z]+)))?$`)
+var appPathPattern = regexp.MustCompile(`^/(?:issues/([1-9]\d{0,14})|projects/([1-9]\d{0,14})/([a-z]+))?$`)
 
 var appGlobalPaths = []string{"/my-work", "/system-settings"}
 

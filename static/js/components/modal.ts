@@ -209,7 +209,7 @@ async function revalidateInBackground(issue: Issue, seq: number) {
 }
 
 async function revalidateIssue(issue: Issue, seq: number) {
-  const { issue: freshIssue, etag } = await fetchIssueById(issue.project_id, issue.id);
+  const { issue: freshIssue, etag } = await fetchIssueById(issue.id);
   if (seq !== issueLoadSeq) return; // modal closed or another issue opened meanwhile
   issueLoad = null;
   issueCheckFailed = false;
@@ -557,7 +557,7 @@ export async function closeFromHistory(): Promise<boolean> {
  * Returns the saved issue as the server returned it, or null if a conflict occurred.
  */
 async function saveIssueWithConflictCheck(issue: IssueWrite & { id: number; project_id: number }, successMessage: string | null) {
-  const result = await updateIssue(issue.project_id, issue, await etagForSave());
+  const result = await updateIssue(issue, await etagForSave());
 
   if (result.conflict) {
     const shouldReload = await showConfirm(
@@ -584,7 +584,7 @@ async function saveIssueWithConflictCheck(issue: IssueWrite & { id: number; proj
 }
 
 async function reloadIssue(issue: { id: number; project_id: number }) {
-  const { issue: freshIssue, etag } = await fetchIssueById(issue.project_id, issue.id);
+  const { issue: freshIssue, etag } = await fetchIssueById(issue.id);
   if (!freshIssue) throw new Error('Issue not found or was deleted');
   currentEtag = etag;
   setCurrentIssue(freshIssue);
@@ -707,7 +707,7 @@ async function handleDeleteIssue() {
     'Delete Issue',
     `Do you really want to delete "${issue.title}"?\nThis permanently deletes the issue along with all of its tasks, comments, and activity history. This cannot be undone.`,
     async (adminPassword) => {
-      await deleteIssue(issue.project_id, issue.id, adminPassword);
+      await deleteIssue(issue.id, adminPassword);
     },
     'Delete'
   );
@@ -731,7 +731,7 @@ async function handleArchiveIssue() {
 
   if (await showConfirm('Archive Issue', `Archive "${state.currentIssue.title}"?`, 'Archive', 'Cancel', 'primary')) {
     try {
-      const updated = await archiveIssue(state.currentIssue.project_id, state.currentIssue.id);
+      const updated = await archiveIssue(state.currentIssue.id);
       if (updated?.id) {
         closeModal();
         showNotification('Issue archived');
@@ -750,7 +750,7 @@ async function handleUnarchiveIssue() {
   if (!state.currentIssue) return;
   if (await showConfirm('Unarchive Issue', `Move "${state.currentIssue.title}" back to specific status?`, 'Move to Done', 'Cancel', 'primary')) {
     try {
-      const updated = await unarchiveIssue(state.currentIssue.project_id, state.currentIssue.id);
+      const updated = await unarchiveIssue(state.currentIssue.id);
       if (updated?.id) {
         closeModal();
         showNotification('Issue unarchived');
@@ -1216,7 +1216,7 @@ async function moveIssueToProject(projectId: number) {
     'Move Issue to another Project',
     'Do you really want to move this issue to another project?\nIts label, release, and status will be reset, since these fields are project-specific and cannot be preserved across projects.',
     async (adminPassword) => {
-      result.moved = await moveIssue(issue.project_id, issue.id, projectId, adminPassword);
+      result.moved = await moveIssue(issue.id, projectId, adminPassword);
     },
     'Move Issue',
     'primary'
@@ -1278,7 +1278,7 @@ async function handleTaskSubmit() {
   };
 
   try {
-    const newTask = await createTask(state.currentIssue.project_id, state.currentIssue.id, taskData);
+    const newTask = await createTask(state.currentIssue.id, taskData);
     state.currentIssue.tasks ??= [];
     state.currentIssue.tasks.push(newTask);
     renderTasks(state.currentIssue.tasks, byId('task-list'), state.currentIssue, taskCallbacks(state.currentIssue));
@@ -1313,7 +1313,7 @@ async function saveTaskOrder(issue: Issue) {
 
   if (positions.length > 0) {
     try {
-      await updateTaskPositions(issue.project_id, issue.id, positions);
+      await updateTaskPositions(issue.id, positions);
       tasks.sort((a, b) => a.position - b.position);
     } catch (err) {
       showNotification(errorMessage(err), 'error');

@@ -139,7 +139,7 @@ describe('createCardElement context menu: copy issue link', () => {
     try {
       copyLink();
       await vi.waitFor(() => expect(bySelector(document, '#notification-toast').textContent).toBe('Copied the link to #7 to clipboard'));
-      expect(writeText).toHaveBeenCalledWith(`${location.origin}/projects/3/issues/7`);
+      expect(writeText).toHaveBeenCalledWith(`${location.origin}/issues/7`);
     } finally {
       vi.unstubAllGlobals();
     }

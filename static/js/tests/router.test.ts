@@ -42,26 +42,26 @@ describe('history entries', () => {
 
   it('pushes an entry with the same path but another state, and not the same one twice', () => {
     const issueEntry = { issue: true, background: '/projects/1/board' } as const;
-    history.replaceState(null, '', '/projects/1/issues/3');
+    history.replaceState(null, '', '/issues/3');
     const length = history.length;
-    pushEntry('/projects/1/issues/3', issueEntry);
+    pushEntry('/issues/3', issueEntry);
     expect(history).toHaveLength(length + 1);
     expect(entryState()).toEqual(issueEntry);
-    pushEntry('/projects/1/issues/3', issueEntry);
+    pushEntry('/issues/3', issueEntry);
     expect(history).toHaveLength(length + 1);
   });
 
   it('replaces the path of the current entry and keeps its state', () => {
-    history.replaceState({ issue: true }, '', '/projects/1/issues/3');
+    history.replaceState({ issue: true }, '', '/issues/3');
     const length = history.length;
-    replaceEntry('/projects/2/issues/3');
-    expect(location.pathname).toBe('/projects/2/issues/3');
+    replaceEntry('/issues/4');
+    expect(location.pathname).toBe('/issues/4');
     expect(entryState()).toEqual({ issue: true });
     expect(history).toHaveLength(length);
   });
 
   it('replaces the state too when asked', () => {
-    history.replaceState({ issue: true }, '', '/projects/1/issues/3');
+    history.replaceState({ issue: true }, '', '/issues/3');
     replaceEntry('/projects/1/board', null);
     expect(entryState()).toBeNull();
   });
@@ -73,9 +73,9 @@ describe('history entries', () => {
   it('passes the route and the state of the entry to the history handler', () => {
     const handler = vi.fn();
     onHistoryChange(handler);
-    history.replaceState({ issue: true }, '', '/projects/4/issues/8');
+    history.replaceState({ issue: true }, '', '/issues/8');
     globalThis.dispatchEvent(new PopStateEvent('popstate'));
-    expect(handler).toHaveBeenCalledWith({ view: 'issue', projectId: 4, issueId: 8 }, { issue: true });
+    expect(handler).toHaveBeenCalledWith({ view: 'issue', issueId: 8 }, { issue: true });
   });
 });
 

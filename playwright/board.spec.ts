@@ -133,7 +133,7 @@ test.describe('Board Functionality', () => {
     const issueId = await page.inputValue('#issue-id');
     await page.click('#done-btn');
 
-    const before = await page.request.get(`/api/projects/1/issues/${issueId}`);
+    const before = await page.request.get(`/api/issues/${issueId}`);
     const { updated_at: updatedAtBefore } = await before.json();
 
     // Drag titleB onto titleA, shifting titleA's position within the same column
@@ -149,7 +149,7 @@ test.describe('Board Functionality', () => {
     await Promise.all(putPromises);
 
     // updated_at must be unchanged since only position shifted
-    const after = await page.request.get(`/api/projects/1/issues/${issueId}`);
+    const after = await page.request.get(`/api/issues/${issueId}`);
     const { updated_at: updatedAtAfter } = await after.json();
     expect(updatedAtAfter).toBe(updatedAtBefore);
   });
@@ -328,7 +328,7 @@ test.describe('Board Functionality', () => {
       await expect(page.locator('#notification-toast')).toContainText('Copied the link to #');
 
       const link = await page.evaluate(() => navigator.clipboard.readText());
-      expect(link).toMatch(/^http:\/\/localhost:\d+\/projects\/\d+\/issues\/\d+$/);
+      expect(link).toMatch(/^http:\/\/localhost:\d+\/issues\/\d+$/);
       const newPage = await context.newPage();
       await newPage.goto(link);
       await expect(newPage.locator('#title')).toHaveValue(title);

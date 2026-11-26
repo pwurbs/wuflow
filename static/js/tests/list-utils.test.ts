@@ -24,7 +24,7 @@ describe('handleTogglePriority', () => {
     vi.mocked(api.updateIssue, { partial: true }).mockResolvedValue({});
     await handleTogglePriority(issue, vi.fn());
     expect(issue.priority).toBe('Normal');
-    expect(api.updateIssue).toHaveBeenCalledWith(1, issue);
+    expect(api.updateIssue).toHaveBeenCalledWith(issue);
   });
 
   it('toggles Normal to High', async () => {
@@ -68,7 +68,7 @@ describe('handleSetAssignee', () => {
     await handleSetAssignee(issue, null, vi.fn());
     expect(issue.assignee_id).toBeNull();
     expect(issue.assignee).toBeUndefined();
-    expect(api.updateIssue).toHaveBeenCalledWith(1, expect.objectContaining({ assignee_id: null }));
+    expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({ assignee_id: null }));
   });
 
   it('restores the old assignee when saving fails', async () => {
@@ -152,7 +152,7 @@ describe('saveIssueOrder', () => {
     const shifted = makeIssue({ id: 2, project_id: 5, status: 'Stage2', position: 0 });
     await saveIssueOrder([applyOrderChange(moved, 'Stage2', 0), applyOrderChange(shifted, 'Stage2', 1)]);
     expect(calls).toEqual(['updateIssue', 'updateIssuePositions']);
-    expect(api.updateIssue).toHaveBeenCalledWith(5, moved);
+    expect(api.updateIssue).toHaveBeenCalledWith(moved);
     expect(api.updateIssuePositions).toHaveBeenCalledWith(5, [{ id: 2, position: 1 }]);
   });
 
@@ -258,7 +258,7 @@ describe('getListUpdates', () => {
 
     expect(changes).toEqual([]);
     expect(archives).toHaveLength(1);
-    expect(api.archiveIssue).toHaveBeenCalledWith(5, 1);
+    expect(api.archiveIssue).toHaveBeenCalledWith(1);
   });
 
   it('takes the archived issue as the server returns it', async () => {

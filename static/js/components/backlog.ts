@@ -50,7 +50,7 @@ function buildLaneCard(releaseId: number | null, name: string, count: number) {
     if (!issue || issue.release_id === releaseId) return;
     const updated = { ...issue, release_id: releaseId };
     try {
-      const result = await updateIssue(updated.project_id, updated);
+      const result = await updateIssue(updated);
       if (result.issue) {
         Object.assign(issue, result.issue);
         void renderBacklog();

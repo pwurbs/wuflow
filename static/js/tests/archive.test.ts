@@ -160,7 +160,7 @@ describe('Archive Component', () => {
 
       await new Promise(resolve => setTimeout(resolve, 0));
 
-      expect(api.archiveIssue).toHaveBeenCalledWith(1, 99);
+      expect(api.archiveIssue).toHaveBeenCalledWith(99);
       expect(rerender).toHaveBeenCalled();
     });
 
@@ -247,7 +247,7 @@ describe('Archive Component', () => {
       list.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
 
       await vi.waitFor(() => expect(rerenderActiveView).toHaveBeenCalled());
-      expect(api.archiveIssue).toHaveBeenCalledWith(1, 98);
+      expect(api.archiveIssue).toHaveBeenCalledWith(98);
       // Not archived on the server, so it must not look archived
       expect(issue.status).toBe('Done');
       expect(refreshApp).toHaveBeenCalled();

@@ -12,7 +12,7 @@ const FAILURES = [
 type Mode = typeof FAILURES[number]['mode'];
 
 const ACTIVE_LIST = /\/issues\/active$/;
-const ISSUE = /\/api\/projects\/\d+\/issues\/\d+$/;
+const ISSUE = /\/api\/issues\/\d+$/;
 
 let a: { id: number; name: string };
 let b: { id: number; name: string };

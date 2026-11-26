@@ -12,7 +12,7 @@ All API endpoints except `/api/auth/login` require authentication via HTTPOnly c
 
 ## Handler Mapping
 
-Every route is registered with Go 1.22 method+path syntax in `backend/server.go`; the mux returns `405` automatically when the path matches but no handler is registered for the request method. Project-scoped routes flow through the `checkProjectAccess` helper which validates the `{pId}` URL parameter and checks that the user may access the project. Which projects a user may access is defined once in `accessibleProjects` (`backend/db.go`, today: all projects); `/me/issues` uses the same definition (see [backend-architecture.md](backend-architecture.md#checkprojectaccess--the-future-membership-hook)).
+Every route is registered with Go 1.22 method+path syntax in `backend/server.go`; the mux returns `405` automatically when the path matches but no handler is registered for the request method. Project-scoped routes flow through the `checkProjectAccess` helper which validates the `{pId}` URL parameter and checks that the user may access the project. A single issue and everything under it (`/issues/:iId…`) has no project in its path: the server takes the project from the issue. Which projects a user may access is defined once in `accessibleProjects` (`backend/db.go`, today: all projects); issue routes and `/me/issues` use the same definition (see [backend-architecture.md](backend-architecture.md#checkprojectaccess--the-future-membership-hook)).
 
 | Endpoint | Method | Handler | Auth | Description |
 | :--- | :--- | :--- | :--- | :--- |
@@ -32,22 +32,22 @@ Every route is registered with Go 1.22 method+path syntax in `backend/server.go`
 | `/projects/:pId/issues/open` | GET | `handleProjectOpenIssues` | Required | Get open (backlog) issues for a project |
 | `/projects/:pId/issues/archived` | GET | `handleProjectArchivedIssues` | Required | Get archived issues for a project |
 | `/projects/:pId/issues` | POST | `handleCreateIssue` | Required | Create a new issue in this project |
-| `/projects/:pId/issues/:id` | GET | `handleGetIssue` | Required | Get issue details |
+| `/issues/:iId` | GET | `handleGetIssue` | Required | Get issue details |
 | `/projects/:pId/issues/positions` | PUT | `handlePutIssuePositions` | Required | Save the new order of several issues in one request |
-| `/projects/:pId/issues/:id` | PUT | `handlePutIssue` | Required | Update issue (non-archived only) |
-| `/projects/:pId/issues/:id` | DELETE | `handleDeleteIssue` | Admin | Delete issue |
-| `/projects/:pId/issues/:id/archive` | POST | `handleArchiveIssue` | Admin | Archive an issue |
-| `/projects/:pId/issues/:id/unarchive` | POST | `handleUnarchiveIssue` | Admin | Unarchive an issue (moves to Done) |
-| `/projects/:pId/issues/:id/move` | POST | `handleMoveIssue` | Admin | Move issue to another project (non-archived only; resets label, release, status) |
-| `/projects/:pId/issues/:iId/tasks` | POST | `handleCreateTask` | Required | Create task under an issue |
-| `/projects/:pId/issues/:iId/tasks/positions` | PUT | `handlePutTaskPositions` | Required | Save the new order of an issue's tasks in one request |
-| `/projects/:pId/issues/:iId/tasks/:id` | PUT | `handlePutTask` | Required | Update task |
-| `/projects/:pId/issues/:iId/tasks/:id` | DELETE | `handleDeleteTask` | Required | Delete task |
-| `/projects/:pId/issues/:iId/history` | GET | `handleListHistory` | Required | List an issue's audit trail (oldest first) |
-| `/projects/:pId/issues/:iId/comments` | GET | `handleListComments` | Required | List an issue's comments (oldest first) |
-| `/projects/:pId/issues/:iId/comments` | POST | `handleCreateComment` | Required | Add a comment to a non-archived issue |
-| `/projects/:pId/issues/:iId/comments/:id` | PUT | `handlePutComment` | Required | Edit a comment on a non-archived issue (own only, unless Admin/Sysadmin) |
-| `/projects/:pId/issues/:iId/comments/:id` | DELETE | `handleDeleteComment` | Required | Delete a comment from a non-archived issue (own only, unless Admin/Sysadmin) |
+| `/issues/:iId` | PUT | `handlePutIssue` | Required | Update issue (non-archived only) |
+| `/issues/:iId` | DELETE | `handleDeleteIssue` | Admin | Delete issue |
+| `/issues/:iId/archive` | POST | `handleArchiveIssue` | Admin | Archive an issue |
+| `/issues/:iId/unarchive` | POST | `handleUnarchiveIssue` | Admin | Unarchive an issue (moves to Done) |
+| `/issues/:iId/move` | POST | `handleMoveIssue` | Admin | Move issue to another project (non-archived only; resets label, release, status) |
+| `/issues/:iId/tasks` | POST | `handleCreateTask` | Required | Create task under an issue |
+| `/issues/:iId/tasks/positions` | PUT | `handlePutTaskPositions` | Required | Save the new order of an issue's tasks in one request |
+| `/issues/:iId/tasks/:id` | PUT | `handlePutTask` | Required | Update task |
+| `/issues/:iId/tasks/:id` | DELETE | `handleDeleteTask` | Required | Delete task |
+| `/issues/:iId/history` | GET | `handleListHistory` | Required | List an issue's audit trail (oldest first) |
+| `/issues/:iId/comments` | GET | `handleListComments` | Required | List an issue's comments (oldest first) |
+| `/issues/:iId/comments` | POST | `handleCreateComment` | Required | Add a comment to a non-archived issue |
+| `/issues/:iId/comments/:id` | PUT | `handlePutComment` | Required | Edit a comment on a non-archived issue (own only, unless Admin/Sysadmin) |
+| `/issues/:iId/comments/:id` | DELETE | `handleDeleteComment` | Required | Delete a comment from a non-archived issue (own only, unless Admin/Sysadmin) |
 | `/projects/:pId/labels` | GET | `handleListLabels` | Required | List labels for a project |
 | `/projects/:pId/labels` | POST | `handleCreateLabel` | Admin | Create label for a project |
 | `/projects/:pId/labels/:id` | DELETE | `handleDeleteLabel` | Admin | Delete label from a project |
@@ -66,7 +66,7 @@ Every route is registered with Go 1.22 method+path syntax in `backend/server.go`
 | `/projects/:pId/releases/:id/reopen` | POST | `handleReopenRelease` | Admin | Reopen a closed release |
 | `/version` | GET | `HandleGetVersion` | Required | Get app version |
 
-Resources looked up by `{id}` under `/projects/:pId/` are verified to belong to the named project — a request for an issue/release/task in another project returns `404`. Tasks additionally verify that `{id}` belongs to the `{iId}` named in the URL; cross-issue references return `404`.
+Resources looked up by `{id}` under `/projects/:pId/` (releases, labels) are verified to belong to the named project — a request for one in another project returns `404`. Issues have no project in their path, so they keep their URL when they move to another project. An issue of a project the user may not access returns `404`, like a missing one. Tasks and comments additionally verify that `{id}` belongs to the `{iId}` named in the URL; cross-issue references return `404`. Why the paths are split this way: [backend-architecture.md](backend-architecture.md#routing).
 
 **Legend:**
 - **Public**: No authentication required
@@ -282,29 +282,29 @@ Creates a new issue in the named project.
   - `404 Not Found` - Project doesn't exist
 
 ### Get Issue Details
-Retrieves a specific issue by ID. Returns `404` if the issue belongs to a different project than `:pId`.
-- **GET** `/projects/:pId/issues/:id`
-- **Path parameters**: `pId` (project), `id` (issue)
+Retrieves a specific issue by ID.
+- **GET** `/issues/:iId`
+- **Path parameters**: `iId` (issue)
 - **Response**: Issue object (including associated tasks)
 - **Errors**:
   - `401 Unauthorized` - Not authenticated
-  - `404 Not Found` - Issue doesn't exist in this project
+  - `404 Not Found` - Issue doesn't exist
 
 ### Update Issue
-Updates an existing issue. Returns `404` if the issue belongs to a different project than `:pId`.
-- **PUT** `/projects/:pId/issues/:id`
-- **Path parameters**: `pId` (project), `id` (issue)
+Updates an existing issue. The issue stays in its project: a `project_id` in the body is ignored, [Move Issue](#move-issue) moves it.
+- **PUT** `/issues/:iId`
+- **Path parameters**: `iId` (issue)
 - **Body**: Partial issue object (e.g., `{"status": "Done"}`)
 - **Notes**:
   - Archived issues are read-only — `PUT` returns `403 Forbidden`
-  - Setting `status` to `Archive` via `PUT` returns `400 Bad Request`; use `POST /projects/:pId/issues/:id/archive` instead
+  - Setting `status` to `Archive` via `PUT` returns `400 Bad Request`; use `POST /issues/:iId/archive` instead
   - Supports optimistic locking via `If-Match` / `ETag` headers
 - **Response**: Updated issue object
 - **Errors**:
   - `400 Bad Request` - Attempt to set status to `Archive` directly
   - `401 Unauthorized` - Not authenticated
   - `403 Forbidden` - Issue is archived
-  - `404 Not Found` - Issue doesn't exist in this project
+  - `404 Not Found` - Issue doesn't exist
 
 ### Reorder Issues
 Saves the new order of several issues in one request (used by every drag and "Move to top/bottom" in the Board, Backlog and Archive views). Only `position` changes: no other field is touched, no history entry is written and `updated_at` (and therefore the `ETag`) stays the same. Status changes go through [Update Issue](#update-issue).
@@ -328,8 +328,8 @@ Saves the new order of several issues in one request (used by every drag and "Mo
 
 ### Delete Issue
 Deletes an issue and its associated tasks (Admin or Sysadmin).
-- **DELETE** `/projects/:pId/issues/:id`
-- **Path parameters**: `pId` (project), `id` (issue)
+- **DELETE** `/issues/:iId`
+- **Path parameters**: `iId` (issue)
 - **Body**:
   ```json
   { "admin_password": "YourOwnPassword123!" }
@@ -341,34 +341,34 @@ Deletes an issue and its associated tasks (Admin or Sysadmin).
   - `400 Bad Request` - `admin_password` missing/incorrect
   - `401 Unauthorized` - Not authenticated
   - `403 Forbidden` - Not an admin or sysadmin, or issue is archived
-  - `404 Not Found` - Issue doesn't exist in this project
+  - `404 Not Found` - Issue doesn't exist
 
 ### Archive Issue
 Moves an issue to the Archive status (Admin or Sysadmin).
-- **POST** `/projects/:pId/issues/:id/archive`
-- **Path parameters**: `pId` (project), `id` (issue)
+- **POST** `/issues/:iId/archive`
+- **Path parameters**: `iId` (issue)
 - **Response**: Updated issue object
 - **Errors**:
   - `400 Bad Request` - Issue is already archived
   - `401 Unauthorized` - Not authenticated
   - `403 Forbidden` - Not an admin or sysadmin
-  - `404 Not Found` - Issue doesn't exist in this project
+  - `404 Not Found` - Issue doesn't exist
 
 ### Unarchive Issue
 Moves an archived issue back to Done status (Admin or Sysadmin).
-- **POST** `/projects/:pId/issues/:id/unarchive`
-- **Path parameters**: `pId` (project), `id` (issue)
+- **POST** `/issues/:iId/unarchive`
+- **Path parameters**: `iId` (issue)
 - **Response**: Updated issue object
 - **Errors**:
   - `400 Bad Request` - Issue is not archived
   - `401 Unauthorized` - Not authenticated
   - `403 Forbidden` - Not an admin or sysadmin
-  - `404 Not Found` - Issue doesn't exist in this project
+  - `404 Not Found` - Issue doesn't exist
 
 ### Move Issue
 Moves a non-archived issue to a different project (Admin or Sysadmin). Resets label, release, and status to Open.
-- **POST** `/projects/:pId/issues/:id/move`
-- **Path parameters**: `pId` (current project), `id` (issue)
+- **POST** `/issues/:iId/move`
+- **Path parameters**: `iId` (issue)
 - **Request body**:
   ```json
   { "new_project_id": 2, "admin_password": "YourOwnPassword123!" }
@@ -380,7 +380,7 @@ Moves a non-archived issue to a different project (Admin or Sysadmin). Resets la
   - `400 Bad Request` - `new_project_id` is missing, not a positive integer, equals the current project, or the target project does not exist; or `admin_password` missing/incorrect
   - `401 Unauthorized` - Not authenticated
   - `403 Forbidden` - Not an admin or sysadmin, or issue is archived
-  - `404 Not Found` - Issue doesn't exist in this project
+  - `404 Not Found` - Issue doesn't exist
 
 ## Tasks
 
@@ -388,8 +388,8 @@ Tasks are nested under their parent issue.
 
 ### Create Task
 Adds a task to a specific issue.
-- **POST** `/projects/:pId/issues/:iId/tasks`
-- **Path parameters**: `pId` (project), `iId` (parent issue)
+- **POST** `/issues/:iId/tasks`
+- **Path parameters**: `iId` (parent issue)
 - **Body**:
   ```json
   {
@@ -402,12 +402,12 @@ Adds a task to a specific issue.
 - **Errors**:
   - `401 Unauthorized` - Not authenticated
   - `403 Forbidden` - Parent issue is archived
-  - `404 Not Found` - Project or issue doesn't exist (or issue isn't in this project)
+  - `404 Not Found` - Issue doesn't exist
 
 ### Update Task
 Updates a task (e.g., toggle done status, change title).
-- **PUT** `/projects/:pId/issues/:iId/tasks/:id`
-- **Path parameters**: `pId` (project), `iId` (parent issue), `id` (task)
+- **PUT** `/issues/:iId/tasks/:id`
+- **Path parameters**: `iId` (parent issue), `id` (task)
 - **Body**:
   ```json
   {
@@ -421,12 +421,12 @@ Updates a task (e.g., toggle done status, change title).
 - **Errors**:
   - `401 Unauthorized` - Not authenticated
   - `403 Forbidden` - Parent issue is archived
-  - `404 Not Found` - Task doesn't exist under this `iId`, or issue isn't in this project
+  - `404 Not Found` - Issue doesn't exist, or task doesn't exist under this `iId`
 
 ### Reorder Tasks
 Saves the new order of an issue's tasks in one request. Only `position` changes; no history entry is written.
-- **PUT** `/projects/:pId/issues/:iId/tasks/positions`
-- **Path parameters**: `pId` (project), `iId` (parent issue)
+- **PUT** `/issues/:iId/tasks/positions`
+- **Path parameters**: `iId` (parent issue)
 - **Body**: Array of 1–500 entries with unique `id`s, e.g. `[{ "id": 102, "position": 0 }, { "id": 101, "position": 1 }]`
 - **Notes**: All positions are saved in one database transaction: either all of them or none
 - **Response**: `204 No Content`
@@ -434,17 +434,17 @@ Saves the new order of an issue's tasks in one request. Only `position` changes;
   - `400 Bad Request` - Empty array, more than 500 entries, invalid or duplicate `id`, negative `position`
   - `401 Unauthorized` - Not authenticated
   - `403 Forbidden` - Parent issue is archived
-  - `404 Not Found` - A task doesn't exist under this `iId`, or issue isn't in this project (nothing is saved)
+  - `404 Not Found` - Issue doesn't exist, or a task doesn't exist under this `iId` (nothing is saved)
 
 ### Delete Task
 Deletes a task.
-- **DELETE** `/projects/:pId/issues/:iId/tasks/:id`
-- **Path parameters**: `pId` (project), `iId` (parent issue), `id` (task)
+- **DELETE** `/issues/:iId/tasks/:id`
+- **Path parameters**: `iId` (parent issue), `id` (task)
 - **Response**: `204 No Content`
 - **Errors**:
   - `401 Unauthorized` - Not authenticated
   - `403 Forbidden` - Parent issue is archived
-  - `404 Not Found` - Task doesn't exist under this `iId`, or issue isn't in this project
+  - `404 Not Found` - Issue doesn't exist, or task doesn't exist under this `iId`
 
 ## History & Comments
 
@@ -452,8 +452,8 @@ Both are nested under their parent issue, in the same style as Tasks above. Hist
 
 ### List History
 Retrieves an issue's audit trail, oldest first.
-- **GET** `/projects/:pId/issues/:iId/history`
-- **Path parameters**: `pId` (project), `iId` (issue)
+- **GET** `/issues/:iId/history`
+- **Path parameters**: `iId` (issue)
 - **Response**: Array of history entry objects, e.g.:
   ```json
   {
@@ -469,21 +469,21 @@ Retrieves an issue's audit trail, oldest first.
 - **Events**: `created`, `updated` (one entry per changed field; `title`/`description` carry no `from`/`to`, other fields do), `archived`, `unarchived`, `moved` (`data.field` is `"project"`, `data.from`/`data.to` are the old/new project names), `task` (`data.field` is one of `task_added`/`task_completed`/`task_reopened`/`task_renamed`/`task_deleted`; `data.detail` is a human-readable summary)
 - **Errors**:
   - `401 Unauthorized` - Not authenticated
-  - `404 Not Found` - Project or issue doesn't exist (or issue isn't in this project)
+  - `404 Not Found` - Issue doesn't exist
 
 ### List Comments
 Retrieves an issue's comments, oldest first.
-- **GET** `/projects/:pId/issues/:iId/comments`
-- **Path parameters**: `pId` (project), `iId` (issue)
+- **GET** `/issues/:iId/comments`
+- **Path parameters**: `iId` (issue)
 - **Response**: Array of comment objects
 - **Errors**:
   - `401 Unauthorized` - Not authenticated
-  - `404 Not Found` - Project or issue doesn't exist (or issue isn't in this project)
+  - `404 Not Found` - Issue doesn't exist
 
 ### Create Comment
 Adds a comment to a non-archived issue.
-- **POST** `/projects/:pId/issues/:iId/comments`
-- **Path parameters**: `pId` (project), `iId` (issue)
+- **POST** `/issues/:iId/comments`
+- **Path parameters**: `iId` (issue)
 - **Body**:
   ```json
   {
@@ -495,12 +495,12 @@ Adds a comment to a non-archived issue.
   - `400 Bad Request` - Body is empty or exceeds 1000 characters
   - `401 Unauthorized` - Not authenticated
   - `403 Forbidden` - Issue is archived
-  - `404 Not Found` - Project or issue doesn't exist (or issue isn't in this project)
+  - `404 Not Found` - Issue doesn't exist
 
 ### Update Comment
 Edits a comment's body on a non-archived issue.
-- **PUT** `/projects/:pId/issues/:iId/comments/:id`
-- **Path parameters**: `pId` (project), `iId` (issue), `id` (comment)
+- **PUT** `/issues/:iId/comments/:id`
+- **Path parameters**: `iId` (issue), `id` (comment)
 - **Body**: same shape as Create Comment
 - **Response**: Updated comment object
 - **Errors**:
@@ -511,8 +511,8 @@ Edits a comment's body on a non-archived issue.
 
 ### Delete Comment
 Deletes a comment from a non-archived issue.
-- **DELETE** `/projects/:pId/issues/:iId/comments/:id`
-- **Path parameters**: `pId` (project), `iId` (issue), `id` (comment)
+- **DELETE** `/issues/:iId/comments/:id`
+- **Path parameters**: `iId` (issue), `id` (comment)
 - **Response**: `204 No Content`
 - **Errors**:
   - `401 Unauthorized` - Not authenticated

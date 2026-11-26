@@ -4,6 +4,7 @@
 - Views, projects and issues now have their own URL, so bookmarks, reloads, shared links and the browser's Back and Forward work
 - After the login, wuFlow now returns to the page that was opened
 - The context menu of a card can now copy a link to the issue
+- Breaking: the API now addresses a single issue and its tasks, comments and history under `/api/issues/{id}`, without the project, so an issue keeps its address when it moves to another project. Scripts that call `/api/projects/{id}/issues/{id}…` must switch to the new paths
 
 # 1.5.1
 

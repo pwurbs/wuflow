@@ -246,8 +246,8 @@ export async function loadActivity(issue: Issue, callbacks: ActivityCallbacks = 
 
   try {
     const [history, comments] = await Promise.all([
-      fetchHistory(issue.project_id, issue.id),
-      fetchComments(issue.project_id, issue.id)
+      fetchHistory(issue.id),
+      fetchComments(issue.id)
     ]);
     if (isStale(seq)) return;
     ctx.history = history || [];
@@ -274,7 +274,7 @@ export async function refreshHistory() {
   const seq = nextSeq();
   const issue = ctx.issue;
   try {
-    const history = await fetchHistory(issue.project_id, issue.id) || [];
+    const history = await fetchHistory(issue.id) || [];
     if (isStale(seq)) return;
     ctx.history = history;
   } catch (err) {
@@ -514,7 +514,7 @@ function enterCommentEdit(comment: Comment, li: HTMLElement, container: HTMLElem
     if (!newBody) { showNotification('Comment must not be empty', 'error'); return false; }
     try {
       const issue = shownIssue();
-      await updateComment(issue.project_id, issue.id, comment.id, newBody);
+      await updateComment(issue.id, comment.id, newBody);
       finish();
       await refreshComments('Comment updated');
       return true;
@@ -535,7 +535,7 @@ async function removeComment(comment: Comment) {
   if (!await showConfirm('Delete Comment', 'Delete this comment?', 'Delete')) return;
   try {
     const issue = shownIssue();
-    await deleteComment(issue.project_id, issue.id, comment.id);
+    await deleteComment(issue.id, comment.id);
     await refreshComments('Comment deleted');
   } catch (err) {
     showNotification(errorMessage(err), 'error');
@@ -549,7 +549,7 @@ async function submitNewComment() {
   if (!bodyText) { showNotification('Comment must not be empty', 'error'); return false; }
   try {
     const issue = shownIssue();
-    await createComment(issue.project_id, issue.id, bodyText);
+    await createComment(issue.id, bodyText);
     closeNewCommentForm({ clear: true });
     await refreshComments('Comment added');
     return true;
@@ -564,7 +564,7 @@ async function refreshComments(savedMessage: string) {
   const seq = nextSeq();
   const issue = shownIssue();
   try {
-    const comments = await fetchComments(issue.project_id, issue.id) || [];
+    const comments = await fetchComments(issue.id) || [];
     if (!isStale(seq)) {
       ctx.comments = comments;
       renderAll();

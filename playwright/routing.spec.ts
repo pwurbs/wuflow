@@ -193,10 +193,10 @@ test.describe('Login with return', () => {
     const id = await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, title, { status: 'Todo' });
     await page.context().clearCookies();
 
-    await page.goto(`/projects/${DEFAULT_PROJECT_ID}/issues/${id}`);
-    await expect(page).toHaveURL(`/login?next=%2Fprojects%2F${DEFAULT_PROJECT_ID}%2Fissues%2F${id}`);
+    await page.goto(`/issues/${id}`);
+    await expect(page).toHaveURL(`/login?next=%2Fissues%2F${id}`);
     await signIn(page, workerServer);
-    await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/issues/${id}`);
+    await expect(page).toHaveURL(`/issues/${id}`);
     await expect(page.locator('#title')).toHaveValue(title);
   });
 
@@ -210,7 +210,7 @@ test.describe('Login with return', () => {
 });
 
 test.describe('Issue links', () => {
-  const issuePath = (id: number, projectId = DEFAULT_PROJECT_ID) => `/projects/${projectId}/issues/${id}`;
+  const issuePath = (id: number) => `/issues/${id}`;
   const suffix = () => crypto.randomBytes(4).toString('hex');
 
   test.beforeEach(async ({ login }) => {
@@ -227,7 +227,7 @@ test.describe('Issue links', () => {
       const title = `link_${status}_${suffix()}`;
       const id = await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, title, { status: status === 'Archive' ? 'Done' : status });
       if (status === 'Archive') {
-        const res = await page.request.post(`/api/projects/${DEFAULT_PROJECT_ID}/issues/${id}/archive`, { data: {} });
+        const res = await page.request.post(`/api/issues/${id}/archive`, { data: {} });
         expect(res.ok()).toBe(true);
       }
       await page.goto(issuePath(id));
@@ -312,7 +312,7 @@ test.describe('Issue links', () => {
 
   test('a link to a deleted issue shows the board with a message', async ({ page, workerServer }) => {
     const id = await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, `deleted_${suffix()}`);
-    await deleteIssueViaAPI(page.request, DEFAULT_PROJECT_ID, id, workerServer.adminPassword);
+    await deleteIssueViaAPI(page.request, id, workerServer.adminPassword);
     await page.goto(issuePath(id));
     await expect(page.locator('#notification-toast')).toHaveText('Issue not found');
     await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/board`);
@@ -320,12 +320,28 @@ test.describe('Issue links', () => {
     await expect(page.locator('#issue-modal')).toBeHidden();
   });
 
-  test('a link naming the wrong project shows that project\'s board with a message', async ({ page }) => {
-    const projectId = await createProjectViaAPI(page.request, `wrong_${suffix()}`);
-    const id = await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, `elsewhere_${suffix()}`);
-    await page.goto(issuePath(id, projectId));
-    await expect(page.locator('#notification-toast')).toHaveText('Issue not found');
-    await expect(page).toHaveURL(`/projects/${projectId}/board`);
-    await expect(page.locator('#issue-modal')).toBeHidden();
+  test('an issue keeps its link when it moves to another project', async ({ page, workerServer }) => {
+    const projectName = `moved_${suffix()}`;
+    const projectId = await createProjectViaAPI(page.request, projectName);
+    const title = `moving_${suffix()}`;
+    const id = await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, title, { status: 'Todo' });
+    await page.goto(issuePath(id));
+    await expectIssueDialog(page, title);
+
+    await page.click('#project-trigger');
+    await page.click(`#project-options .custom-option:has-text("${projectName}")`);
+    await page.fill('#admin-confirm-password', workerServer.adminPassword);
+    await Promise.all([
+      page.waitForResponse(r => r.url().endsWith(`/api/issues/${id}/move`) && r.ok()),
+      page.click('#admin-confirm-ok-btn'),
+    ]);
+    await expect(page).toHaveURL(issuePath(id));
+
+    // The same link opens the issue in its new project, over the Backlog (a moved issue is Open).
+    await page.reload();
+    await expectIssueDialog(page, title);
+    await expect(page.locator(VIEWS.backlog.el)).toBeVisible();
+    await page.click('#done-btn');
+    await expect(page).toHaveURL(`/projects/${projectId}/backlog`);
   });
 });

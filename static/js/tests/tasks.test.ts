@@ -134,7 +134,7 @@ describe('Tasks Component', () => {
 
     await new Promise(process.nextTick);
 
-    expect(api.updateTask).toHaveBeenCalledWith(7, 1, expect.objectContaining({
+    expect(api.updateTask).toHaveBeenCalledWith(1, expect.objectContaining({
       id: 10,
       done: true
     }));
@@ -152,7 +152,7 @@ describe('Tasks Component', () => {
 
     await new Promise(process.nextTick);
 
-    expect(api.deleteTask).toHaveBeenCalledWith(7, 1, 10);
+    expect(api.deleteTask).toHaveBeenCalledWith(1, 10);
     expect(issue.tasks).toHaveLength(1); // Should be removed from local array
     expect(callbacks.onTaskUpdate).toHaveBeenCalled();
   });
@@ -173,7 +173,7 @@ describe('Tasks Component', () => {
 
     await new Promise(process.nextTick);
 
-    expect(api.updateTask).toHaveBeenCalledWith(7, 1, expect.objectContaining({
+    expect(api.updateTask).toHaveBeenCalledWith(1, expect.objectContaining({
       id: 10,
       title: 'Updated Task'
     }));
@@ -205,7 +205,7 @@ describe('Tasks Component', () => {
     await new Promise(process.nextTick);
 
     // The calendar date as picked, without a time that could shift it in another time zone.
-    expect(api.updateTask).toHaveBeenCalledWith(issue.project_id, issue.id, expect.objectContaining({ deadline: '2023-10-10' }));
+    expect(api.updateTask).toHaveBeenCalledWith(issue.id, expect.objectContaining({ deadline: '2023-10-10' }));
     expect(callbacks.onTaskUpdate).toHaveBeenCalled();
   });
 
@@ -442,7 +442,7 @@ describe('Tasks Component', () => {
     await new Promise(process.nextTick);
 
     // Should save and exit edit mode
-    expect(api.updateTask).toHaveBeenCalledWith(7, 1, expect.objectContaining({
+    expect(api.updateTask).toHaveBeenCalledWith(1, expect.objectContaining({
       title: 'Changed Value'
     }));
     expect(item.classList.contains('editing')).toBe(false);
@@ -495,7 +495,7 @@ describe('Tasks Component', () => {
 
     await new Promise(process.nextTick);
 
-    expect(api.deleteTask).toHaveBeenCalledWith(7, 1, 10);
+    expect(api.deleteTask).toHaveBeenCalledWith(1, 10);
     expect(issue.tasks).toHaveLength(2); // not removed on failure
     expect(utils.showNotification).toHaveBeenCalledWith('Delete failed', 'error');
     expect(callbacks.onTaskUpdate).not.toHaveBeenCalled();

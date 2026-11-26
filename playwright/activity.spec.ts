@@ -116,7 +116,7 @@ test.describe('Issue Activity (History + Comments)', () => {
     let posts = 0;
     let release!: () => void;
     const held = new Promise<void>(r => { release = r; });
-    await page.route(/\/api\/projects\/\d+\/issues\/\d+\/comments$/, async route => {
+    await page.route(/\/api\/issues\/\d+\/comments$/, async route => {
       if (route.request().method() !== 'POST') return route.continue();
       posts++;
       await held;
@@ -205,7 +205,7 @@ test.describe('Issue Activity (History + Comments)', () => {
     // Enough comments to push the form well below the fold.
     await page.evaluate(async (id) => {
       for (let i = 1; i <= 10; i++) {
-        await fetch(`/api/projects/1/issues/${id}/comments`, {
+        await fetch(`/api/issues/${id}/comments`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ body: `Filler comment ${i}` }),
@@ -248,7 +248,7 @@ test.describe('Issue Activity (History + Comments)', () => {
     await waitForToast(page, 'Comment added');
     const issueId = await page.inputValue('#issue-id');
     const commentId = await page.evaluate(async (id) => {
-      const resp = await fetch(`/api/projects/1/issues/${id}/comments`);
+      const resp = await fetch(`/api/issues/${id}/comments`);
       const comments = await resp.json();
       return comments[0].id;
     }, issueId);
@@ -263,17 +263,17 @@ test.describe('Issue Activity (History + Comments)', () => {
 
     const statuses = await page.evaluate(
       async ({ issueId, commentId }) => {
-        const create = await fetch(`/api/projects/1/issues/${issueId}/comments`, {
+        const create = await fetch(`/api/issues/${issueId}/comments`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ body: 'Should not be allowed' }),
         });
-        const edit = await fetch(`/api/projects/1/issues/${issueId}/comments/${commentId}`, {
+        const edit = await fetch(`/api/issues/${issueId}/comments/${commentId}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ body: 'Should not be editable' }),
         });
-        const del = await fetch(`/api/projects/1/issues/${issueId}/comments/${commentId}`, {
+        const del = await fetch(`/api/issues/${issueId}/comments/${commentId}`, {
           method: 'DELETE',
         });
         return { create: create.status, edit: edit.status, del: del.status };
@@ -287,7 +287,7 @@ test.describe('Issue Activity (History + Comments)', () => {
 
     // The original comment survives untouched.
     const comments = await page.evaluate(async (id) => {
-      const resp = await fetch(`/api/projects/1/issues/${id}/comments`);
+      const resp = await fetch(`/api/issues/${id}/comments`);
       return resp.json();
     }, issueId);
     expect(comments).toHaveLength(1);
