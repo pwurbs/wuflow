@@ -6,6 +6,7 @@ import {
     getBoardColumns,
     getStatusOptions,
     getStatusLabel,
+    viewForIssueStatus,
 } from '../status-config.ts';
 import { state } from '../state.ts';
 import { makeStatusConfig } from './fixtures.ts';
@@ -146,6 +147,17 @@ describe('status-config', () => {
 
         it('should fall back to the raw status key for unknown values', () => {
             expect(getStatusLabel('Stage3')).toBe('Stage3');
+        });
+    });
+
+    describe('viewForIssueStatus', () => {
+        it('lists open issues in the Backlog and archived ones in the Archive', () => {
+            expect(viewForIssueStatus('Open')).toBe('backlog');
+            expect(viewForIssueStatus('Archive')).toBe('archive');
+        });
+
+        it.each(['Todo', 'Stage1', 'Stage2', 'Stage3', 'Stage4', 'Done'] as const)('lists %s issues on the Board', (status) => {
+            expect(viewForIssueStatus(status)).toBe('board');
         });
     });
 });

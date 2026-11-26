@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach, assert } from 'vitest';
-import { setupModal, openModal, closeModal, preventNavigation } from '../components/modal.ts';
+import { setupModal, openModal, closeModal, preventNavigation, closeFromHistory, hasUnsavedText, isIssueModalOpen } from '../components/modal.ts';
+import type { ModalRouting } from '../components/modal.ts';
 import { renderReleaseOptions, renderLabelOptions, renderProjectOptions, renderAssigneeOptions, renderPriorityOptions } from '../components/issue-dropdowns.ts';
 import * as api from '../api.ts';
 import { state, setCurrentIssue } from '../state.ts';
@@ -187,7 +188,7 @@ const rerenderViews = vi.fn();
 const SELECTED_PROJECT_CONFIG = makeStatusConfig({ project_id: 1, stage1_name: 'Pending', stage2_name: 'Working' });
 
 // Sets up the modal with the default API answers and an empty state.
-function setupModalFixture(rerender = vi.fn()) {
+function setupModalFixture(rerender = vi.fn(), routing: ModalRouting | null = null) {
   mountPage('#issue-modal', '#notification-toast', '.left-menu');
 
   vi.mocked(api.fetchLabelsByProject).mockResolvedValue([makeLabel({ id: 1, name: 'Bug' }), makeLabel({ id: 2, name: 'Feature' })]);
@@ -213,7 +214,7 @@ function setupModalFixture(rerender = vi.fn()) {
   HTMLElement.prototype.scrollTo = vi.fn();
   HTMLInputElement.prototype.reportValidity = vi.fn();
 
-  setupModal(vi.fn(), rerender);
+  setupModal(vi.fn(), rerender, routing);
   // modal.ts keeps the open issue and editors in module state; start every test with the
   // modal closed, as the app does, and without the calls that closing made.
   closeModal();
@@ -3206,6 +3207,118 @@ describe('Modal Component', () => {
       expect(state.currentIssue?.tasks?.map(t => [t.id, t.position])).toEqual([[101, 0], [102, 1]]);
       expect(vi.mocked(tasks.renderTasks).mock.calls).toHaveLength(renderCountBefore + 1);
     });
+  });
+});
+
+describe('URL of the open issue and Back (routing)', () => {
+  let routing: { onShow: ReturnType<typeof vi.fn<ModalRouting['onShow']>>; onClose: ReturnType<typeof vi.fn<ModalRouting['onClose']>> };
+
+  beforeEach(() => {
+    routing = { onShow: vi.fn(), onClose: vi.fn() };
+    setupModalFixture(vi.fn(), routing);
+    vi.mocked(utils.confirmDiscard).mockResolvedValue(true);
+  });
+
+  it('reports an opened issue, but not a new one', async () => {
+    const issue = makeIssue({ id: 7, project_id: 1 });
+    await openModalWithMock(issue);
+    expect(routing.onShow).toHaveBeenCalledWith(expect.objectContaining({ id: 7, project_id: 1 }));
+    closeModal();
+    routing.onShow.mockClear();
+    openModal(null);
+    expect(routing.onShow).not.toHaveBeenCalled();
+  });
+
+  it('reports the issue again after a move, with its new project', async () => {
+    await openModalWithMock(makeIssue({ id: 1, project_id: 1 }));
+    routing.onShow.mockClear();
+    vi.mocked(api.moveIssue).mockResolvedValue({ issue: makeIssue({ id: 1, project_id: 2, label: null, release_id: null, status: 'Open' }), etag: '"move-etag"' });
+    const projectSelect = byId('project-select', HTMLInputElement);
+    projectSelect.value = '2';
+    projectSelect.dispatchEvent(new Event('change'));
+    await flush();
+    expect(routing.onShow).toHaveBeenCalledWith(expect.objectContaining({ id: 1, project_id: 2 }));
+  });
+
+  it.each([
+    ['Done', 'done-btn'],
+    ['Cancel', 'cancel-btn'],
+  ])('reports the close by %s', async (_, button) => {
+    await openModalWithMock(makeIssue({ id: 1 }));
+    byId(button).click();
+    await flush();
+    expect(routing.onClose).toHaveBeenCalledOnce();
+  });
+
+  it('reports the close after archiving', async () => {
+    await openModalWithMock(makeIssue({ id: 1, status: 'Done' }));
+    vi.mocked(utils.showConfirm).mockResolvedValue(true);
+    byId('archive-issue-btn').click();
+    await flush();
+    expect(routing.onClose).toHaveBeenCalledOnce();
+  });
+
+  it('closes on Back without asking when no text would be lost', async () => {
+    await openModalWithMock(makeIssue({ id: 1 }));
+    expect(hasUnsavedText()).toBe(false);
+    expect(await closeFromHistory()).toBe(true);
+    expect(utils.confirmDiscard).not.toHaveBeenCalled();
+    expect(isIssueModalOpen()).toBe(false);
+    expect(routing.onClose).toHaveBeenCalledOnce();
+  });
+
+  it('asks on Back while an editor holds text and closes after Discard', async () => {
+    await openModalWithMock(makeIssue({ id: 1, title: 'Original' }));
+    const title = byId('title', HTMLInputElement);
+    title.click();
+    title.value = 'Typed';
+    expect(hasUnsavedText()).toBe(true);
+
+    expect(await closeFromHistory()).toBe(true);
+    expect(utils.confirmDiscard).toHaveBeenCalledWith(true);
+    expect(isIssueModalOpen()).toBe(false);
+    expect(api.updateIssue).not.toHaveBeenCalled();
+  });
+
+  it('stays open with the text on Back when the user keeps editing', async () => {
+    await openModalWithMock(makeIssue({ id: 1, title: 'Original' }));
+    const title = byId('title', HTMLInputElement);
+    title.click();
+    title.value = 'Typed';
+    vi.mocked(utils.confirmDiscard).mockResolvedValue(false);
+
+    expect(await closeFromHistory()).toBe(false);
+    expect(isIssueModalOpen()).toBe(true);
+    expect(title.value).toBe('Typed');
+    expect(routing.onClose).not.toHaveBeenCalled();
+  });
+
+  it('counts the title or description of a new issue as text that would be lost', () => {
+    openModal(null);
+    expect(hasUnsavedText()).toBe(false);
+    byId('title', HTMLInputElement).value = 'New';
+    expect(hasUnsavedText()).toBe(true);
+    byId('title', HTMLInputElement).value = '';
+    byId('description-editor', HTMLTextAreaElement).value = 'Text';
+    expect(hasUnsavedText()).toBe(true);
+  });
+
+  it('leaves the dialog to Done on Back while Done is asking', async () => {
+    await openModalWithMock(makeIssue({ id: 1, description: 'Original' }));
+    byId('description-preview').click();
+    byId('description-editor', HTMLTextAreaElement).value = 'Changed';
+    const question = Promise.withResolvers<boolean>(); // "Save description?" stays open
+    vi.mocked(utils.showConfirm).mockReturnValueOnce(question.promise);
+    byId('done-btn').click();
+    await flush();
+
+    expect(await closeFromHistory()).toBe(false);
+    expect(utils.confirmDiscard).not.toHaveBeenCalled();
+    expect(isIssueModalOpen()).toBe(true);
+
+    question.resolve(false); // Discard: Done closes the dialog
+    await flush();
+    expect(isIssueModalOpen()).toBe(false);
   });
 });
 

@@ -184,6 +184,12 @@ To protect against credential stuffing and brute force attacks while preventing 
 - Exceeding the limit returns `429 Too Many Requests`.
 - Rate limiting can be disabled with `--api-rate-limit=false` (or `WF_API_RATE_LIMIT=false`), e.g. during automated test runs.
 
+#### Login Redirect
+The `next` parameter of the login page ([Session Expiry in the Browser](#session-expiry-in-the-browser)) is user input, so it could make the login page an open redirect: a link to wuFlow's login that sends the user to another site after a genuine login. Protection:
+
+- **Allowlist, not a blocklist**: `login.ts` follows `next` only if it is an app path of [the URL scheme](frontend.md#routing) (`nextTarget` in `routes.ts`), else it goes to `/`. An app path is a plain path of lowercase letters, digits, hyphens and slashes, so a scheme, a host, `//`, a backslash, an encoded character, a query or a fragment never passes.
+- **Server**: `HandleStaticFiles` adds `next` only for an app path (`loginLocation` in `backend/server.go`, same pattern). Its `Location` always points to `/login`, so the server itself cannot redirect to another site. The check keeps anything but an app path out of `next`.
+
 ### Token Details
 
 | Token | Duration | Purpose | Storage |
@@ -207,7 +213,7 @@ When the session ends while the app is open (24 h idle timeout, session revocati
 - **Check on return**: When the tab becomes visible or the window gets focus, and on the first interaction after 10 minutes of inactivity, the app checks the session (at most once per minute). An expired session therefore shows the dialog before the user starts typing. There is no background keep-alive, so the 24 h idle timeout stays effective.
 - **Server errors are not logouts**: If the session cannot be renewed because of an internal error (e.g. the database), `/api/auth/refresh` answers 500 and the session stays valid: after a reload the user is still logged in once the server works again. Only a rejected refresh token deletes the cookies.
 - **Login in another tab**: An open dialog closes by itself once the session is valid again.
-- **Page loads**: An expired session at page load still redirects to the login page.
+- **Page loads**: An expired session at page load still redirects to the login page, as does any request for an app page without a session (e.g. an opened link). The redirect names the page in `next` (`/projects/2/issues/5` leads to `/login?next=%2Fprojects%2F2%2Fissues%2F5`), and the login returns there afterwards. Logging out leads to `/login` without `next`. How `next` is checked: [Login Redirect](#login-redirect).
 - **Network errors are not logouts**: If the server cannot be reached (offline, timeout after 20 s, gateway error 502/503/504), the change is not saved and the app shows an error and a connection banner instead of logging out. Text being edited stays in its field. Moved or reordered cards and tasks and changed fields return to their saved state. Read requests are retried once, changes are never resent automatically. At page load a dialog asks to try again.
 
 ### Custom Secret Key

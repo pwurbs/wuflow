@@ -165,7 +165,8 @@ test.describe('Authentication Security', () => {
     await page.goto('/');
 
     // Expect: Stay on Dashboard (Not Redirected)
-    await expect(page).toHaveURL(/\/$/); // just verify root path, not hardcoded port
+    // The app shows "/" as the board of the selected project (docs/frontend.md "Routing")
+    await expect(page).toHaveURL(/\/projects\/\d+\/board$/);
     await expect(page.locator('#nav-system-settings')).toBeVisible();
 
     // Verify new access token was set

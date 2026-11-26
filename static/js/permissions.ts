@@ -5,6 +5,7 @@
  * This is UI-only — the backend always enforces real authorization.
  * Use these helpers to show/hide UI elements and prevent unnecessary API calls.
  */
+import type { View } from './routes.ts';
 
 // Role constants — must match backend/models.go
 export const ROLE_SYSADMIN = 'sysadmin' as const;
@@ -119,6 +120,18 @@ export function can(role: Role | null, action: Action): boolean {
  */
 export function userCan(user: { role?: Role | null } | null, action: Action): boolean {
     return can(user?.role ?? null, action);
+}
+
+/**
+ * Returns true if the user may open the view: the nav hides the views it denies, and their URL
+ * falls back to the Board. projectId is the project the view would show, for per-project roles.
+ */
+export function canOpenView(user: { role?: Role | null } | null, view: View, _projectId: number | null): boolean {
+    switch (view) {
+        case 'project-settings': return userCan(user, ACTION_UPDATE_STATUS_CONFIG);
+        case 'system-settings': return user?.role === ROLE_SYSADMIN;
+        default: return true;
+    }
 }
 
 /**

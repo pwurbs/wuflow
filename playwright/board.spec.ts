@@ -189,6 +189,7 @@ test.describe('Board Functionality', () => {
       await expect(menu.locator('.card-context-menu-item:has-text("Move to bottom")')).toBeVisible();
       await expect(menu.locator('.card-context-menu-item:has-text("priority")')).toBeVisible();
       await expect(menu.locator('.card-context-menu-item:has-text("Copy issue ID")')).toBeVisible();
+      await expect(menu.locator('.card-context-menu-item:has-text("Copy issue link")')).toBeVisible();
       await expect(menu.locator('.card-context-menu-item:has-text("Assign to me")')).toBeVisible();
     });
 
@@ -315,6 +316,23 @@ test.describe('Board Functionality', () => {
       await page.locator('.card-context-menu-item:has-text("Copy issue ID")').click();
 
       await expect(page.locator('#notification-toast')).toContainText('Copied #');
+    });
+
+    test('Copy issue link copies a link that opens the issue', async ({ page, context }) => {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      const title = `Copy Link ${Date.now()}`;
+      await createIssue(page, { title, status: 'Todo' });
+
+      await page.locator(`.column[data-status="Todo"] .board-card:has-text("${title}")`).click({ button: 'right' });
+      await page.locator('.card-context-menu-item:has-text("Copy issue link")').click();
+      await expect(page.locator('#notification-toast')).toContainText('Copied the link to #');
+
+      const link = await page.evaluate(() => navigator.clipboard.readText());
+      expect(link).toMatch(/^http:\/\/localhost:\d+\/projects\/\d+\/issues\/\d+$/);
+      const newPage = await context.newPage();
+      await newPage.goto(link);
+      await expect(newPage.locator('#title')).toHaveValue(title);
+      await newPage.close();
     });
 
     test('no context menu on archive-view card', async ({ page }) => {

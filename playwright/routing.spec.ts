@@ -1,0 +1,331 @@
+// Path routing (docs/frontend.md "Routing"): URLs of views and projects, Back/Forward, nav links.
+import crypto from 'node:crypto';
+import { test, expect } from './fixtures';
+import type { Page } from './fixtures';
+import { createIssueViaAPI, createProjectViaAPI, deleteIssueViaAPI, navigateTo, switchProject } from './helpers/test-utils';
+
+const DEFAULT_PROJECT_ID = 1;
+
+// The element of each view with a URL, and the URL segment of a project view.
+const VIEWS = {
+  'board': { el: '.board', segment: 'board' },
+  'backlog': { el: '#backlog-view', segment: 'backlog' },
+  'archive': { el: '#archive-view', segment: 'archive' },
+  'releases': { el: '#releases-view', segment: 'releases' },
+  'project-settings': { el: '#project-settings-view', segment: 'settings' },
+} as const;
+
+async function expectView(page: Page, view: keyof typeof VIEWS | 'my-work') {
+  const el = view === 'my-work' ? '#my-work-view' : VIEWS[view].el;
+  await expect(page.locator(el)).toBeVisible();
+  await expect(page.locator(`#nav-${view}`)).toHaveClass(/active/);
+}
+
+test.describe('Routing', () => {
+  test.beforeEach(async ({ login }) => {
+    await login();
+  });
+
+  test('"/" shows the board of the selected project under its own URL', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/board`);
+    await expectView(page, 'board');
+  });
+
+  for (const [view, { segment }] of Object.entries(VIEWS)) {
+    test(`a reload stays on ${view}`, async ({ page }) => {
+      await navigateTo(page, view as keyof typeof VIEWS);
+      await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/${segment}`);
+      await page.reload();
+      await expectView(page, view as keyof typeof VIEWS);
+      await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/${segment}`);
+    });
+  }
+
+  test('a reload stays on My Work', async ({ page }) => {
+    await navigateTo(page, 'my-work');
+    await expect(page).toHaveURL('/my-work');
+    await page.reload();
+    await expectView(page, 'my-work');
+  });
+
+  test('a project switch changes the URL and the hrefs of the nav, and Back returns to the project', async ({ page }) => {
+    const name = `route_${crypto.randomBytes(4).toString('hex')}`;
+    const projectId = await createProjectViaAPI(page.request, name);
+    await page.reload();
+    const defaultName = await page.locator('#project-selector-text').textContent();
+
+    await navigateTo(page, 'backlog');
+    await switchProject(page, { name });
+    await expect(page).toHaveURL(`/projects/${projectId}/backlog`);
+    await expect(page.locator('#project-selector-text')).toHaveText(name);
+    await expect(page.locator('#nav-board')).toHaveAttribute('href', `/projects/${projectId}/board`);
+    await expect(page.locator('#nav-project-settings')).toHaveAttribute('href', `/projects/${projectId}/settings`);
+    await expect(page.locator('#nav-my-work')).toHaveAttribute('href', '/my-work');
+
+    await page.goBack();
+    await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/backlog`);
+    await expect(page.locator('#project-selector-text')).toHaveText(defaultName ?? '');
+    await expect(page.locator('#nav-board')).toHaveAttribute('href', `/projects/${DEFAULT_PROJECT_ID}/board`);
+
+    // The project of a URL wins over the stored one
+    await page.goto(`/projects/${projectId}/releases`);
+    await expectView(page, 'releases');
+    await expect(page.locator('#project-selector-text')).toHaveText(name);
+  });
+
+  test('Back and Forward move between views', async ({ page }) => {
+    await navigateTo(page, 'backlog');
+    await navigateTo(page, 'releases');
+    await navigateTo(page, 'my-work');
+
+    await page.goBack();
+    await expectView(page, 'releases');
+    await page.goBack();
+    await expectView(page, 'backlog');
+    await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/backlog`);
+    await page.goForward();
+    await expectView(page, 'releases');
+  });
+
+  test('Ctrl/Cmd-click on a nav link opens the view in a new tab', async ({ page, context }) => {
+    const [newPage] = await Promise.all([
+      context.waitForEvent('page'),
+      page.click('#nav-archive', { modifiers: ['ControlOrMeta'] }),
+    ]);
+    await newPage.waitForLoadState();
+    await expect(newPage).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/archive`);
+    await expectView(newPage, 'archive');
+    // The first tab stays where it was
+    await expectView(page, 'board');
+    await newPage.close();
+  });
+
+  test('a project that does not exist falls back to another one, with a message', async ({ page }) => {
+    await page.goto('/projects/999999/backlog');
+    await expect(page.locator('#notification-toast')).toHaveText('Project not found');
+    await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/backlog`);
+    await expectView(page, 'backlog');
+  });
+
+  test('a view the role may not open falls back to the board, with a message', async ({ page }) => {
+    const email = `route_user_${Date.now()}@example.com`;
+    const password = `${crypto.randomBytes(16).toString('hex')}U1!`;
+    const res = await page.request.post('/api/users', {
+      data: { email, first_name: 'Route', last_name: 'User', password, role: 'user', active: true },
+    });
+    expect(res.status()).toBe(201);
+    await page.click('#user-menu-btn');
+    await page.click('#user-menu-logout');
+    await expect(page).toHaveURL(/\/login/);
+    await page.fill('#login-email', email);
+    await page.fill('#login-password', password);
+    await page.click('#login-btn');
+    await expect(page.locator('#nav-board')).toBeVisible();
+
+    await page.goto(`/projects/${DEFAULT_PROJECT_ID}/settings`);
+    await expect(page.locator('#notification-toast')).toHaveText('Project Settings is not available for your role');
+    await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/board`);
+    await expectView(page, 'board');
+
+    await page.goto('/system-settings');
+    await expect(page.locator('#notification-toast')).toHaveText('System Settings is not available for your role');
+    await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/board`);
+    await expectView(page, 'board');
+  });
+
+  test('System Settings have their own URL: reload, Back and Forward', async ({ page }) => {
+    await navigateTo(page, 'backlog');
+    await navigateTo(page, 'system-settings');
+    await expect(page).toHaveURL('/system-settings');
+    await expect(page.locator('#nav-system-settings')).toHaveAttribute('href', '/system-settings');
+    await page.reload();
+    await expect(page.locator('#system-settings-view')).toBeVisible();
+    await expect(page.locator('#nav-system-settings')).toHaveClass(/active/);
+    await expect(page.locator('.settings-entry').first()).toBeVisible(); // its lists are loaded
+
+    await page.goBack();
+    await expectView(page, 'backlog');
+    await page.goForward();
+    await expect(page.locator('#system-settings-view')).toBeVisible();
+  });
+
+  test('Back closes a form dialog like Cancel', async ({ page }) => {
+    await navigateTo(page, 'releases');
+    await page.click('.release-add-btn');
+    await page.fill('#release-modal-name', 'not saved');
+    await expect(page.locator('#release-modal-overlay')).toBeVisible();
+
+    await page.goBack();
+    await expect(page.locator('#release-modal-overlay')).toBeHidden();
+    await expectView(page, 'board');
+    await expect(page.locator('.release-row', { hasText: 'not saved' })).toHaveCount(0);
+  });
+
+  test('a page under a nested path loads all its files', async ({ page }) => {
+    // Files only: the navigation aborts API requests still running on the page before.
+    const failed: string[] = [];
+    const isFile = (url: string) => !new URL(url).pathname.startsWith('/api/');
+    page.on('response', res => { if (res.status() >= 400 && isFile(res.url())) failed.push(`${res.status()} ${res.url()}`); });
+    page.on('requestfailed', req => { if (isFile(req.url())) failed.push(`failed ${req.url()}`); });
+    await page.goto(`/projects/${DEFAULT_PROJECT_ID}/settings`);
+    await expectView(page, 'project-settings');
+    await expect(page.locator('img.logo-img')).toHaveJSProperty('complete', true);
+    expect(failed).toEqual([]);
+  });
+
+  test('an unknown path is not the app', async ({ page }) => {
+    const res = await page.goto('/projects/1/unknown');
+    expect(res?.status()).toBe(404);
+  });
+});
+
+test.describe('Login with return', () => {
+  async function signIn(page: Page, workerServer: { adminEmail: string; adminPassword: string }) {
+    await page.fill('#login-email', workerServer.adminEmail);
+    await page.fill('#login-password', workerServer.adminPassword);
+    await page.click('#login-btn');
+  }
+
+  test('a link opened without a session returns to it after the login', async ({ page, login, workerServer }) => {
+    await login();
+    const title = `after_login_${crypto.randomBytes(4).toString('hex')}`;
+    const id = await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, title, { status: 'Todo' });
+    await page.context().clearCookies();
+
+    await page.goto(`/projects/${DEFAULT_PROJECT_ID}/issues/${id}`);
+    await expect(page).toHaveURL(`/login?next=%2Fprojects%2F${DEFAULT_PROJECT_ID}%2Fissues%2F${id}`);
+    await signIn(page, workerServer);
+    await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/issues/${id}`);
+    await expect(page.locator('#title')).toHaveValue(title);
+  });
+
+  for (const next of ['//example.com', 'https://example.com/projects/1/board', '/%2F%2Fexample.com', '/\\example.com', '/api/auth/me']) {
+    test(`next=${next} leads to the app, not there`, async ({ page, workerServer }) => {
+      await page.goto(`/login?next=${encodeURIComponent(next)}`);
+      await signIn(page, workerServer);
+      await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/board`);
+    });
+  }
+});
+
+test.describe('Issue links', () => {
+  const issuePath = (id: number, projectId = DEFAULT_PROJECT_ID) => `/projects/${projectId}/issues/${id}`;
+  const suffix = () => crypto.randomBytes(4).toString('hex');
+
+  test.beforeEach(async ({ login }) => {
+    await login();
+  });
+
+  async function expectIssueDialog(page: Page, title: string) {
+    await expect(page.locator('#issue-modal')).toBeVisible();
+    await expect(page.locator('#title')).toHaveValue(title);
+  }
+
+  for (const [status, view] of [['Todo', 'board'], ['Open', 'backlog'], ['Archive', 'archive']] as const) {
+    test(`a link to an issue with status ${status} shows it over the ${view}`, async ({ page }) => {
+      const title = `link_${status}_${suffix()}`;
+      const id = await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, title, { status: status === 'Archive' ? 'Done' : status });
+      if (status === 'Archive') {
+        const res = await page.request.post(`/api/projects/${DEFAULT_PROJECT_ID}/issues/${id}/archive`, { data: {} });
+        expect(res.ok()).toBe(true);
+      }
+      await page.goto(issuePath(id));
+      await expectIssueDialog(page, title);
+      await expect(page.locator(VIEWS[view].el)).toBeVisible();
+      await expect(page).toHaveURL(issuePath(id));
+    });
+  }
+
+  test('opening an issue gives it its URL, Done and Back return to the view', async ({ page }) => {
+    const title = `open_${suffix()}`;
+    const id = await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, title, { status: 'Todo' });
+    await page.reload();
+
+    await page.click(`.card:has-text("${title}")`);
+    await expectIssueDialog(page, title);
+    await expect(page).toHaveURL(issuePath(id));
+    await page.click('#done-btn');
+    await expect(page.locator('#issue-modal')).toBeHidden();
+    await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/board`);
+
+    await page.click(`.card:has-text("${title}")`);
+    await expect(page).toHaveURL(issuePath(id));
+    await page.goBack();
+    await expect(page.locator('#issue-modal')).toBeHidden();
+    await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/board`);
+    await page.goForward();
+    await expectIssueDialog(page, title);
+  });
+
+  test('an issue opened from My Work shows My Work behind it after a reload', async ({ page }) => {
+    const me = await (await page.request.get('/api/auth/me')).json();
+    const title = `mywork_${suffix()}`;
+    const id = await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, title, { status: 'Todo', assignee_id: me.id });
+    await navigateTo(page, 'my-work');
+    await page.click(`#my-work-view .card:has-text("${title}")`);
+    await expectIssueDialog(page, title);
+    await expect(page).toHaveURL(issuePath(id));
+
+    await page.reload();
+    await expectIssueDialog(page, title);
+    await expect(page.locator('#my-work-view')).toBeVisible();
+    await page.click('#done-btn');
+    await expect(page).toHaveURL('/my-work');
+    await expectView(page, 'my-work');
+  });
+
+  test('Back with unsaved text asks first, and Keep editing keeps the dialog and its URL', async ({ page }) => {
+    const title = `unsaved_${suffix()}`;
+    const id = await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, title, { status: 'Todo' });
+    await page.goto(issuePath(id));
+    await expectIssueDialog(page, title);
+    // An entry of the app before the issue, so Back stays in the app
+    await page.click('#done-btn');
+    await page.click(`.card:has-text("${title}")`);
+    await page.click('#description-preview');
+    await page.fill('#description-editor', 'typed, not saved');
+
+    await page.goBack();
+    await expect(page.locator('#confirm-message')).toHaveText('Discard changes?');
+    await page.click('#confirm-cancel-btn'); // Keep editing
+    await expect(page.locator('#issue-modal')).toBeVisible();
+    await expect(page.locator('#description-editor')).toHaveValue('typed, not saved');
+    await expect(page).toHaveURL(issuePath(id));
+
+    await page.goBack();
+    await page.click('#confirm-ok-btn'); // Discard
+    await expect(page.locator('#issue-modal')).toBeHidden();
+    await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/board`);
+  });
+
+  test('closing an issue the app was loaded with replaces its URL, so Back does not return to it', async ({ page }) => {
+    const title = `direct_${suffix()}`;
+    const id = await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, title, { status: 'Open' });
+    await page.goto(issuePath(id));
+    await expectIssueDialog(page, title);
+    await page.click('#done-btn');
+    await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/backlog`);
+    await page.goBack();
+    await expect(page).not.toHaveURL(issuePath(id));
+  });
+
+  test('a link to a deleted issue shows the board with a message', async ({ page, workerServer }) => {
+    const id = await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, `deleted_${suffix()}`);
+    await deleteIssueViaAPI(page.request, DEFAULT_PROJECT_ID, id, workerServer.adminPassword);
+    await page.goto(issuePath(id));
+    await expect(page.locator('#notification-toast')).toHaveText('Issue not found');
+    await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/board`);
+    await expectView(page, 'board');
+    await expect(page.locator('#issue-modal')).toBeHidden();
+  });
+
+  test('a link naming the wrong project shows that project\'s board with a message', async ({ page }) => {
+    const projectId = await createProjectViaAPI(page.request, `wrong_${suffix()}`);
+    const id = await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, `elsewhere_${suffix()}`);
+    await page.goto(issuePath(id, projectId));
+    await expect(page.locator('#notification-toast')).toHaveText('Issue not found');
+    await expect(page).toHaveURL(`/projects/${projectId}/board`);
+    await expect(page.locator('#issue-modal')).toBeHidden();
+  });
+});

@@ -21,6 +21,7 @@ Each file in `static/js/` is an ES module. Paths relative to `static/js/`:
 - **`login.ts`**: Entry point of the login page
 - **`components/`**: One module per view or UI part: My Work, Board, Backlog, Archive, Releases, planning panel, system and project settings, issue modal (with `tasks.ts`, `activity.ts`, `editor-toolbar.ts`, `issue-dropdowns.ts` and `planned-dates.ts`), card, toolbar
 - **`my-work-order.ts`**: Pure functions of the My Work view: project lanes, status categories and the order within a cell
+- **`routes.ts`**, **`router.ts`**: URL scheme as pure functions, and its browser history (see [Routing](#routing))
 - **`state.ts`**: Core client-side state management
 - **`models.ts`**: Types of the API resources (issue, release, user, …); mirror of the structs in `backend/models.go`
 - **`issue-lists.ts`**: Shared cache that loads the open/archived issue lists on demand and merges them into the issue state (see [Data Loading](#data-loading))
@@ -92,11 +93,37 @@ All inline editors of the issue modal follow one behaviour:
 
 ---
 
+## Routing
+
+Views, projects and issues have their own URL, so bookmarks, reloads, shared links and the browser's Back and Forward work. wuFlow stays a single page with one `index.html`: the server delivers it for every app path (see [Delivery](#delivery)), and the app reads the view from the URL. Filters are not part of the URL.
+
+| Path | Shows |
+|------|-------|
+| `/` | Board of the project selected last (stored in the browser), shown as `/projects/{id}/board` |
+| `/my-work` | My Work |
+| `/system-settings` | System Settings (role sysadmin) |
+| `/projects/{id}/board`, `…/backlog`, `…/archive`, `…/releases`, `…/settings` | The view of that project |
+| `/projects/{id}/issues/{issueId}` | The issue dialog over a view (see below) |
+
+- **One scheme, two copies**: `routes.ts` turns paths into routes and back with pure functions. `isAppPath` in `backend/server.go` uses the same regular expression and the same list of views without a project. Change both together. IDs have at most 15 digits.
+- **The URL decides**: a project in the URL is selected and stored as the last one. Without one, the stored project is used. Choosing a project in the toolbar changes the URL.
+- **History entries**: switching the view or the project adds an entry (`pushState`), Back and Forward show the entry's view without adding one. When the app corrects the URL itself (another project than the URL named, `/`), it replaces the entry (`replaceState`).
+- **Dialogs without a URL** (release, project, user, password and the confirm dialogs) are closed by Back and Forward like their Cancel button. New Issue has no URL either, but is closed like an issue (below).
+- **Issue dialog**: opening an issue in the app adds an entry with the issue's URL, the view behind stays (also My Work, also an issue of another project). Cards stay plain elements, not links, because of drag and drop.
+  - **Closing** (Done, Cancel, delete, archive, deleted elsewhere) goes back to the view's entry. If the app was loaded with the issue's URL, there is no such entry: closing replaces the URL with the view's, so Back does not return to the issue. Moving the issue to another project replaces the issue's URL with the new one.
+  - **Back and Forward** close the dialog. They cannot be cancelled, so if an editor holds unsaved text (the same condition as the browser's warning on reload, or a title or description typed into a new issue), the app restores the dialog's entry, asks "Discard changes?" and closes only on Discard. While Done is saving or asking, Back only restores the entry. Forward to an issue's entry opens the issue again.
+  - **Loaded with an issue's URL** (reload, bookmark, shared link): the app loads the issue first. The view behind is the one it was opened from, which the entry keeps across a reload (`history.state`). A link opened elsewhere has no such entry and shows the view that lists the issue's status (`viewForIssueStatus`): the Backlog for an open issue, the Archive for an archived one, the Board for all others.
+- **Nav links**: the nav entries are links (`<a href>`), so a new tab, a middle click and "Copy link" work. `router.ts` keeps their `href` up to date when the project changes and handles a plain left click in the page. A click with a modifier key or another mouse button is left to the browser. Only New Issue stays a button, it has no URL. Like every link, the entries respond to Enter, not to Space.
+- **Copy issue link** in the context menu of a card copies the issue's full URL. Like "Copy issue ID", it needs the browser's clipboard API, which works only over HTTPS and on localhost: over plain HTTP it reports "Failed to copy to clipboard".
+- **Errors**: a project that does not exist or that the user may not see (the API answers both with 404) falls back to another project with the message "Project not found". An issue that was deleted, belongs to another project or may not be seen shows the Board of the URL's project with the message "Issue not found". A view the role may not open (`canOpenView` in `permissions.ts`, today Project Settings for the role user and System Settings for every role but sysadmin) falls back to the Board with a message. The URL grants nothing: the server delivers `index.html` without checking project or role, the API checks every request.
+
+---
+
 ## Build
 
 Vite (`static/js/vite.config.ts`) bundles both pages for production:
 
-- **One script and one stylesheet per page.** Images, favicons and fonts are copied. All files go to `static/dist/app/assets/` with a content hash in their name (e.g. `index-yqFe3kfx.js`), and the built HTML pages reference these names.
+- **One script and one stylesheet per page**, plus one small script that both pages share: `routes.ts` (the URL scheme, which the login page needs for `next`). Vite puts shared code into its own file, and each page names it as `modulepreload`, so the browser fetches it together with the page's script, without waiting for it. Images, favicons and fonts are copied. All files go to `static/dist/app/assets/` with a content hash in their name (e.g. `index-yqFe3kfx.js`), and the built HTML pages reference these names.
 - **Why**: unbundled, the first load of the app took about 60 requests, which dominated the load time on slow connections. The content hashes make long-term caching safe without versioning code of our own (see [Delivery](#delivery)).
 - **License comments** of the bundled libraries are kept. The modulepreload polyfill is disabled, because every current browser supports modulepreload natively.
 
@@ -134,7 +161,9 @@ Elements that are always on the page are read with `byId(id, HTMLInputElement)` 
 |------|----------------|-----------------|
 | `/assets/*` — bundled scripts, styles, images, favicons | None | `public, max-age=31536000, immutable` |
 | `/login` — login page | None | `no-cache` + `ETag` |
-| Everything else, e.g. `/` — the app's `index.html` | Valid session, otherwise `302` to `/login` | `no-cache` + `ETag` |
+| Everything else: the app paths of [Routing](#routing) (`/`, `/my-work`, `/projects/…`) get the app's `index.html`, any other path `404` | Valid session, otherwise `302` to `/login` | `no-cache` + `ETag` |
+
+- **App paths**: `serveAppPaths` delivers `index.html` for every path `isAppPath` accepts, after the session check, with the same `ETag` as `/`. A trailing slash, an unknown view or an encoded slash (`%2F`) is no app path. The build references its files with absolute paths (`base: '/'` in `vite.config.ts`), so they load under any app path.
 
 - **Public assets**: the file names under `/assets/` contain content hashes and change with every build, so they cannot be allowlisted individually. The login page needs some of them before a session exists. They contain only the open-source frontend code, never API data or user content.
 - **Separate asset route**: `/assets/` has its own file server, rooted at the `assets` directory of the build (`fs.Sub`). No request path, however encoded (e.g. `/assets/%2e%2e/`), can reach a file outside that directory, such as the app's `index.html`. A literal `..` in the path is redirected by Go's `ServeMux` to the cleaned path, which then goes through the login check.

@@ -67,7 +67,7 @@ test.beforeEach(async ({ page, login }) => {
   await createIssueViaAPI(page.request, a.id, 'Issue open', { status: 'Open' });
   await createIssueViaAPI(page.request, b.id, 'Issue in B', { status: 'Todo' });
   await page.evaluate(id => localStorage.setItem('wuflow_selectedProjectId', String(id)), a.id);
-  await page.reload();
+  await page.goto('/'); // only "/" uses the stored project, a project in the URL wins
   await expectBoardOfA(page);
 });
 
@@ -372,7 +372,7 @@ test('selected project deleted elsewhere: the app selects another project', asyn
   const name = `c${Date.now()}`.slice(-9);
   const id = await createProjectViaAPI(page.request, name);
   await page.evaluate(projectId => localStorage.setItem('wuflow_selectedProjectId', String(projectId)), id);
-  await page.reload();
+  await page.goto('/');
   await expect(selectedProject(page)).toHaveText(name);
   await deleteProjectViaAPI(page.request, name, workerServer.adminPassword);
 
@@ -382,7 +382,7 @@ test('selected project deleted elsewhere: the app selects another project', asyn
 
   // The same at page load, from the stored project.
   await page.evaluate(projectId => localStorage.setItem('wuflow_selectedProjectId', String(projectId)), id);
-  await page.reload();
+  await page.goto('/');
   await expect(selectedProject(page)).toHaveText('default');
   await expect(columns(page).first()).toHaveText('Todo');
   await expect(toast(page)).toBeHidden();
@@ -393,7 +393,7 @@ for (const where of ['here', 'elsewhere'] as const) {
     const name = `d${Date.now()}`.slice(-9);
     const id = await createProjectViaAPI(page.request, name);
     await page.evaluate(projectId => localStorage.setItem('wuflow_selectedProjectId', String(projectId)), id);
-    await page.reload();
+    await page.goto('/');
     await expect(selectedProject(page)).toHaveText(name);
 
     let requests = 0;

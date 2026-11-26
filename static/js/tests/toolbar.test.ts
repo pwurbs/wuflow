@@ -871,7 +871,7 @@ describe('Project Selector', () => {
     state.selectedProjectId = 99;
     updateProjectSelectorOptions(projects);
     expect(state.selectedProjectId).toBe(1);
-    expect(onProjectChange).toHaveBeenCalled();
+    expect(onProjectChange).toHaveBeenCalledWith('fallback', 99);
   });
 
   it('sets selectedProjectId to null when invalid and no projects available', () => {
@@ -887,7 +887,7 @@ describe('Project Selector', () => {
     opts[1].click(); // click Beta
     expect(state.selectedProjectId).toBe(2);
     expect(byId('project-selector-options').classList.contains('hidden')).toBe(true);
-    expect(onProjectChange).toHaveBeenCalled();
+    expect(onProjectChange).toHaveBeenCalledWith('chosen', 1);
   });
 
   it('toggles dropdown on button click', () => {

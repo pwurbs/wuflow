@@ -1,4 +1,4 @@
-import { fetchLabelsByProject, fetchVersion, fetchCurrentUser, fetchUsers, fetchProjects, fetchStatusConfig, fetchReleases } from './api.ts';
+import { fetchLabelsByProject, fetchVersion, fetchCurrentUser, fetchUsers, fetchProjects, fetchStatusConfig, fetchReleases, fetchIssueById } from './api.ts';
 import { renderMarkdown } from './markdown.ts';
 import { state, setFilterSearch, setCurrentUser, setStatusConfig, setReleases, setLabels, setUsers, setProjects, setLoadedProject, setFilterRelease, setFilterReleaseOwner, setFilterReleaseSearch } from './state.ts';
 import { renderBoard, setupBoardView } from './components/board.ts';
@@ -8,22 +8,26 @@ import { renderArchive, setupArchiveView } from './components/archive.ts';
 import { setupSystemSettingsView, renderSystemSettingsView } from './components/system-settings.ts';
 import { setupProjectSettingsView, renderProjectSettingsView } from './components/project-settings.ts';
 import { setupReleasesView, renderReleasesView, renderReleaseOwnerOptions } from './components/releases.ts';
-import { setupModal, openModal } from './components/modal.ts';
+import { setupModal, openModal, closeFromHistory, hasUnsavedText, isIssueModalOpen } from './components/modal.ts';
 import { setupMyWorkView, loadMyIssues, renderMyWork, mergeMyIssue } from './components/my-work.ts';
 import { setupSession } from './session.ts';
 import { loadIssues, VIEW_ISSUE_LISTS } from './issue-lists.ts';
-import type { Project, User } from './models.ts';
-import { byId, bySelector, debounce, errorMessage, showConfirm, showLoadFailure } from './utils.ts';
+import type { Issue, Project, User } from './models.ts';
+import { viewForIssueStatus } from './status-config.ts';
+import { byId, bySelector, debounce, errorMessage, showConfirm, showLoadFailure, showNotification } from './utils.ts';
 import { initToolbarFilters, bindSearchClear, updateLabelFilterOptions, updatePriorityFilterOptions, updateUserFilterOptions, updateReleaseFilterOptions, setupUserMenu, initProjectSelector, selectProject, updateProjectSelectorOptions } from './components/toolbar.ts';
+import { loginUrl, parseRoute, routePath, type Route, type View } from './routes.ts';
+import { bindNavLink, closeAction, entryState, onHistoryChange, pushEntry, refreshNavHrefs, replaceEntry, type EntryState } from './router.ts';
+import { canOpenView } from './permissions.ts';
 
 // DOM Elements
-const navBoard = byId('nav-board');
-const navArchive = byId('nav-archive');
-const navBacklog = byId('nav-backlog');
-const navSystemSettings = byId('nav-system-settings');
-const navProjectSettings = byId('nav-project-settings');
-const navReleases = byId('nav-releases');
-const navMyWork = byId('nav-my-work');
+const navBoard = byId('nav-board', HTMLAnchorElement);
+const navArchive = byId('nav-archive', HTMLAnchorElement);
+const navBacklog = byId('nav-backlog', HTMLAnchorElement);
+const navSystemSettings = byId('nav-system-settings', HTMLAnchorElement);
+const navProjectSettings = byId('nav-project-settings', HTMLAnchorElement);
+const navReleases = byId('nav-releases', HTMLAnchorElement);
+const navMyWork = byId('nav-my-work', HTMLAnchorElement);
 const boardView = bySelector(document, '.board');
 const myWorkView = byId('my-work-view');
 const archiveView = byId('archive-view');
@@ -47,26 +51,25 @@ async function init() {
     // Check authentication before anything else
     const user = await loadCurrentUser();
     if (!user) {
-        globalThis.location.href = '/login';
+        globalThis.location.href = loginUrl(location.pathname);
         return;
     }
     setCurrentUser(user);
     // Installed only after the initial auth check: an expired session at page load
     // still redirects to /login, later expiries open the re-login dialog instead.
     setupSession();
-    // Hide System Settings nav (and the separator above it) for non-sysadmin users
-    if (user.role !== 'sysadmin') {
+    // Hide the settings the user may not open (System Settings with the separator above it)
+    if (!canOpenView(user, 'system-settings', null)) {
         navSystemSettings.classList.add('hidden');
         byId('system-menu-separator').classList.add('hidden');
     }
-    // Hide Project Settings nav for user role
-    if (user.role === 'user') {
+    if (!canOpenView(user, 'project-settings', null)) {
         navProjectSettings.classList.add('hidden');
     }
 
     setupEventListeners();
     initToolbarFilters(rerenderActiveView);
-    initProjectSelector(refreshApp);
+    initProjectSelector(onProjectChange);
     setupBoardView(refreshApp, openModal, rerenderActiveView);
     setupBacklogView(refreshApp, openModal, rerenderActiveView);
     setupArchiveView(refreshApp, openModal, rerenderActiveView);
@@ -75,7 +78,7 @@ async function init() {
     setupSystemSettingsView();
     setupProjectSettingsView();
     setupReleasesView();
-    setupModal(refreshApp, rerenderAfterIssueChange);
+    setupModal(refreshApp, rerenderAfterIssueChange, { onShow: onIssueShown, onClose: onIssueClosed });
     setupUserMenu(user);
 
     // Fetch and display version
@@ -83,7 +86,15 @@ async function init() {
         byId('app-version').textContent = 'v' + version;
     });
 
+    onHistoryChange(applyHistoryEntry);
+    const route = parseRoute(location.pathname);
+    // The issue first: its status decides the view behind it, and with it the lists to load.
+    const issue = route?.view === 'issue' ? await loadIssueOfUrl(route) : null;
+    showInitialRoute(route, issue);
     await refreshApp();
+    // The refresh renders every view except System Settings, which loads its own data.
+    if (currentView === 'system-settings') void VIEW_CONFIG['system-settings'].onEnter();
+    if (issue && route && location.pathname === routePath(route)) openModal(issue);
 
     // Pre-warm marked + DOMPurify: the modal renders the description synchronously on
     // click, so move their one-time init cost off that path. Deferred via setTimeout
@@ -159,6 +170,7 @@ async function refreshApp(): Promise<void> {
         projectData = await projectDataLoad;
     } catch (err) {
         if (seq === refreshSeq) await handleFailedRefresh(err, seq, projectsLoad);
+        if (seq === refreshSeq) syncLocation();
         await showMyWork(myWorkLoad, seq);
         return;
     }
@@ -177,6 +189,7 @@ async function refreshApp(): Promise<void> {
     setUsers(users);
     setProjects(projects);
     await renderRefreshedViews();
+    if (seq === refreshSeq) syncLocation();
     await showMyWork(myWorkLoad, seq);
 }
 
@@ -288,13 +301,13 @@ function rerenderAfterIssueChange() {
 
 function setupEventListeners() {
     // Navigation
-    navBoard.addEventListener('click', () => switchView('board'));
-    navArchive.addEventListener('click', () => switchView('archive'));
-    navBacklog.addEventListener('click', () => switchView('backlog'));
-    navSystemSettings.addEventListener('click', () => switchView('system-settings'));
-    navProjectSettings.addEventListener('click', () => switchView('project-settings'));
-    navReleases.addEventListener('click', () => switchView('releases'));
-    navMyWork.addEventListener('click', () => switchView('my-work'));
+    const navLinks = [
+        [navMyWork, 'my-work'], [navBacklog, 'backlog'], [navBoard, 'board'], [navArchive, 'archive'],
+        [navReleases, 'releases'], [navProjectSettings, 'project-settings'], [navSystemSettings, 'system-settings'],
+    ] as const;
+    for (const [link, view] of navLinks) {
+        bindNavLink(link, () => routeOfView(view), () => navigateTo(view));
+    }
 
     // New Issue Btn
     byId('add-issue-btn').addEventListener('click', () => openModal(null));
@@ -318,7 +331,7 @@ function setupEventListeners() {
     document.addEventListener('nav-to-release', (e) => {
         if (!(e instanceof CustomEvent)) return;
         setFilterRelease(e.detail.releaseId);
-        switchView('board');
+        navigateTo('board');
     });
 }
 
@@ -344,7 +357,10 @@ const VIEW_CONFIG = {
     'releases':        { el: releasesView,         nav: navReleases,        hideSidebar: true,  hideProjectSelector: false, filters: ['user', 'releaseSearch'],  onEnter: () => renderReleasesView() },
     'project-settings':{ el: projectSettingsView,  nav: navProjectSettings, hideSidebar: true,  hideProjectSelector: false, filters: [],                         onEnter: () => renderProjectSettingsView() },
     'system-settings': { el: systemSettingsView,   nav: navSystemSettings,  hideSidebar: true,  hideProjectSelector: true,  filters: [],                         onEnter: () => renderSystemSettingsView() },
-} as const;
+} as const satisfies Record<View, object>;
+
+// The view on screen.
+let currentView: View = 'board';
 
 function applyFilterVisibility(shown: readonly FilterWrapper[]) {
     filterContainer.classList.toggle('hidden', shown.length === 0);
@@ -354,8 +370,223 @@ function applyFilterVisibility(shown: readonly FilterWrapper[]) {
     }
 }
 
-function switchView(view: keyof typeof VIEW_CONFIG) {
+// ─── Routing (docs/frontend.md "Routing") ─────────────────────────────────────
+
+type IssueRoute = Extract<Route, { view: 'issue' }>;
+
+// The view and project a route leads to; problem says why it is not the one the route asked for.
+interface Target { view: View; projectId: number | null; problem?: string }
+
+// The route of a view, for the selected project.
+function routeOfView(view: View): Route {
+    if (view === 'my-work' || view === 'system-settings') return { view };
+    const projectId = state.selectedProjectId;
+    return projectId === null ? { view: 'root' } : { view, projectId };
+}
+
+// The URL of the view on screen.
+function viewPath() {
+    return routePath(routeOfView(currentView));
+}
+
+function issuePath(issue: Issue) {
+    return routePath({ view: 'issue', projectId: issue.project_id, issueId: issue.id });
+}
+
+function isIssueUrl() {
+    return parseRoute(location.pathname)?.view === 'issue';
+}
+
+// A view switch by the user (nav, release chip): a new history entry, then the view and its data.
+function navigateTo(view: View) {
+    pushEntry(routePath(routeOfView(view)));
+    showView(view);
+    void VIEW_CONFIG[view].onEnter();
+}
+
+// The view and project a route asks for. A view the user may not open falls back to the Board.
+function targetOf(route: Route | null): Target {
+    if (route === null) return { view: 'board', projectId: null, problem: 'Page not found' };
+    if (route.view === 'root') return { view: 'board', projectId: null };
+    if (route.view === 'issue') return { view: 'board', projectId: route.projectId };
+    const projectId = 'projectId' in route ? route.projectId : null;
+    if (!canOpenView(state.currentUser, route.view, projectId)) {
+        const name = VIEW_CONFIG[route.view].nav.getAttribute('aria-label');
+        return { view: 'board', projectId, problem: `${name} is not available for your role` };
+    }
+    return { view: route.view, projectId };
+}
+
+// The project the URL asked for last: a fallback away from it is reported (onProjectChange).
+let urlProjectId: number | null = null;
+
+function selectProjectOfUrl(projectId: number | null) {
+    if (projectId === null || projectId === state.selectedProjectId) return false;
+    urlProjectId = projectId;
+    selectProject(projectId);
+    return true;
+}
+
+// Shows the view of the URL the app was loaded with; the refresh that follows loads its data
+// and corrects the URL if needed (syncLocation). The project of the URL overrides the stored one.
+// issue: the issue of an issue URL, null if there is none or it could not be loaded.
+function showInitialRoute(route: Route | null, issue: Issue | null) {
+    const target = issue ? issueBackground(issue, entryState()) : targetOf(route);
+    if (route?.view === 'issue' && !issue) replaceEntry(routePath({ view: 'board', projectId: route.projectId }), null);
+    selectProjectOfUrl(target.projectId);
+    showView(target.view);
+    if (target.problem) showNotification(target.problem, 'error');
+}
+
+// The view behind an issue loaded with its URL: the view it was opened from, which its entry
+// keeps across a reload, else the view that lists issues of its status.
+function issueBackground(issue: Issue, entry: EntryState | null): Target {
+    const from = entry?.background ? parseRoute(entry.background) : null;
+    if (from && from.view !== 'issue') return targetOf(from);
+    return { view: viewForIssueStatus(issue.status), projectId: issue.project_id };
+}
+
+// The issue of an issue URL, or null after saying why it cannot be shown (deleted, another
+// project, no access: the API answers 404 to all of them).
+async function loadIssueOfUrl(route: IssueRoute): Promise<Issue | null> {
+    try {
+        const { issue } = await fetchIssueById(route.projectId, route.issueId);
+        if (!issue) showNotification('Issue not found', 'error');
+        return issue;
+    } catch (err) {
+        showLoadFailure('The issue', err);
+        return null;
+    }
+}
+
+// Forward onto an issue's entry: opens the issue over the view on screen.
+async function openIssueOfHistory(route: IssueRoute) {
+    const issue = await loadIssueOfUrl(route);
+    if (location.pathname !== routePath(route) || isIssueModalOpen()) return; // the user moved on meanwhile
+    if (issue) openModal(issue);
+    else replaceEntry(viewPath(), null);
+}
+
+// The issue dialog shows an issue: its URL gets an entry of its own, so Back closes the dialog.
+// An entry that has the issue's URL already (loaded with it, Forward) or that of the issue
+// before a move to another project is corrected instead.
+function onIssueShown(issue: Issue) {
+    if (isIssueUrl()) {
+        replaceEntry(issuePath(issue));
+    } else {
+        pushEntry(issuePath(issue), { issue: true, background: viewPath() });
+    }
+}
+
+// The dialog is being closed by Back or Forward, which handle the history themselves.
+let closingByHistory = false;
+
+function onIssueClosed() {
+    if (closingByHistory || !isIssueUrl()) return;
+    const action = closeAction(entryState(), viewPath());
+    if (action === 'back') history.back();
+    else replaceEntry(action.replace, null);
+}
+
+// The entry of the open dialog: the issue's URL, or the view's for a new issue (no URL).
+function dialogEntry(): { path: string; entry: EntryState | null } {
+    const issue = state.currentIssue;
+    if (issue) return { path: issuePath(issue), entry: { issue: true, background: viewPath() } };
+    return { path: viewPath(), entry: null };
+}
+
+// Back or Forward while the issue dialog is open. The browser shows the other entry already:
+// the dialog closes, after asking if text would be lost. If it stays open, its entry is restored.
+async function leaveIssueDialog(route: Route | null) {
+    const own = dialogEntry();
+    // A question of the dialog (e.g. the password to delete the issue) is answered first.
+    if (URLLESS_DIALOGS.some(([dialog]) => !byId(dialog).classList.contains('hidden'))) {
+        pushEntry(own.path, own.entry);
+        return;
+    }
+    const asks = hasUnsavedText();
+    if (asks) pushEntry(own.path, own.entry); // the URL matches the dialog while it asks
+    closingByHistory = true;
+    let closed: boolean;
+    try {
+        closed = await closeFromHistory();
+    } finally {
+        closingByHistory = false;
+    }
+    if (!closed) {
+        pushEntry(own.path, own.entry); // a second Back answered the question, or Done is closing
+    } else if (asks) {
+        history.back(); // to the entry the user asked for: its popstate shows it
+    } else {
+        applyHistoryEntry(route);
+    }
+}
+
+// Dialogs without a URL of their own, by their Cancel button: Back and Forward close them like Cancel.
+const URLLESS_DIALOGS = [
+    ['confirm-modal', 'confirm-cancel-btn'],
+    ['admin-confirm-modal', 'admin-confirm-cancel-btn'],
+    ['release-modal-overlay', 'release-modal-cancel'],
+    ['project-modal-overlay', 'project-modal-cancel'],
+    ['user-modal-overlay', 'user-modal-cancel'],
+    ['password-modal', 'password-cancel-btn'],
+] as const;
+
+function cancelUrllessDialogs() {
+    for (const [dialog, cancel] of URLLESS_DIALOGS) {
+        if (!byId(dialog).classList.contains('hidden')) byId(cancel).click();
+    }
+}
+
+// Back and Forward: shows the entry's view without adding an entry.
+function applyHistoryEntry(route: Route | null) {
+    if (closingByHistory) {
+        cancelUrllessDialogs(); // Back while "Discard changes?" is open answers it with Keep editing
+        return;
+    }
+    if (isIssueModalOpen()) {
+        void leaveIssueDialog(route);
+        return;
+    }
+    cancelUrllessDialogs();
+    if (route?.view === 'issue') {
+        void openIssueOfHistory(route);
+        return;
+    }
+    const target = targetOf(route);
+    const projectChanged = selectProjectOfUrl(target.projectId);
+    if (target.problem) showNotification(target.problem, 'error');
+    // E.g. Back from the issue dialog: its view is on screen and was refreshed when it closed.
+    if (target.view === currentView && !projectChanged) return;
+    showView(target.view);
+    void (projectChanged ? refreshApp() : VIEW_CONFIG[target.view].onEnter());
+}
+
+function onProjectChange(reason: 'chosen' | 'fallback', previousId: number | null) {
+    if (reason === 'chosen') {
+        urlProjectId = null;
+        if (!canOpenView(state.currentUser, currentView, state.selectedProjectId)) showView('board');
+        pushEntry(viewPath());
+        refreshNavHrefs();
+    } else if (previousId !== null && previousId === urlProjectId) {
+        urlProjectId = null;
+        showNotification('Project not found', 'error');
+    }
+    void refreshApp();
+}
+
+// Puts the URL of the view on screen into the address bar without adding an entry, e.g. after the
+// app chose another project than the URL named, and updates the hrefs of the nav links.
+function syncLocation() {
+    refreshNavHrefs();
+    if (isIssueUrl()) return; // the dialog's URL: corrected when it closes (onIssueClosed)
+    replaceEntry(viewPath());
+}
+
+// Shows the view without loading anything (see VIEW_CONFIG onEnter).
+function showView(view: View) {
     const cfg = VIEW_CONFIG[view];
+    currentView = view;
 
     Object.values(VIEW_CONFIG).forEach(c => { c.el.classList.add('hidden'); c.nav.classList.remove('active'); });
 
@@ -376,6 +607,4 @@ function switchView(view: keyof typeof VIEW_CONFIG) {
         releaseSearchInput.value = '';
         syncReleaseSearchClear();
     }
-
-    void cfg.onEnter();
 }

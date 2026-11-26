@@ -118,3 +118,40 @@ describe('createCardElement context menu: assign entry', () => {
     expect(assign?.disabled).toBe(true);
   });
 });
+
+describe('createCardElement context menu: copy issue link', () => {
+  function copyLink() {
+    // Added, not replacing the body: the context menu element is created once and reused.
+    if (!document.getElementById('notification-toast')) {
+      const toast = document.createElement('div');
+      toast.id = 'notification-toast';
+      document.body.append(toast);
+    }
+    const card = createCardElement(makeIssue({ id: 7, project_id: 3 }), true, { onTogglePriority: vi.fn() });
+    card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    const item = [...document.querySelectorAll<HTMLButtonElement>('.card-context-menu-item')].find(i => i.textContent === 'Copy issue link');
+    item?.click();
+  }
+
+  it('copies the full URL of the issue', async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    try {
+      copyLink();
+      await vi.waitFor(() => expect(bySelector(document, '#notification-toast').textContent).toBe('Copied the link to #7 to clipboard'));
+      expect(writeText).toHaveBeenCalledWith(`${location.origin}/projects/3/issues/7`);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('says so when the clipboard cannot be written, e.g. over plain HTTP', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn(async () => { throw new Error('not allowed'); }) } });
+    try {
+      copyLink();
+      await vi.waitFor(() => expect(bySelector(document, '#notification-toast').textContent).toBe('Failed to copy to clipboard'));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

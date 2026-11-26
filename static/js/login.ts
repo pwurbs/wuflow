@@ -1,5 +1,7 @@
 // Login form handler
-// Submits credentials to POST /api/auth/login, redirects to / on success.
+// Submits credentials to POST /api/auth/login. On success it goes to the app path in the
+// "next" parameter, else to / (docs/user-management.md "Login Redirect").
+import { nextTarget } from './routes.ts';
 
 document.addEventListener('DOMContentLoaded', () => {
   // Casts instead of byId: importing utils.ts would add it and state.ts to the login bundle.
@@ -29,8 +31,8 @@ document.addEventListener('DOMContentLoaded', () => {
       });
 
       if (response.ok) {
-        // Login successful — redirect to main app
-        globalThis.location.href = '/';
+        // Login successful — back to the page that asked for it, or the main app
+        globalThis.location.href = nextTarget(globalThis.location.search);
         return;
       }
 

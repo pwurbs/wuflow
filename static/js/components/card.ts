@@ -4,6 +4,7 @@ import { PRIORITY_HIGH } from '../domain-constants.ts';
 import { STATUS_ARCHIVE } from '../status-config.ts';
 import { setDraggedCard, setDraggedCardOrigin } from '../drag.ts';
 import { showCardContextMenu } from '../context-menu.ts';
+import { routePath } from '../routes.ts';
 import type { ContextMenuItem } from '../context-menu.ts';
 import type { Issue, ReleaseRef } from '../models.ts';
 import type { OpenModal } from '../list-utils.ts';
@@ -122,6 +123,19 @@ export function createCardElement(issue: Issue, isBoard = false, callbacks: Card
               await navigator.clipboard.writeText(`#${issue.id}`);
               showNotification(`Copied #${issue.id} to clipboard`, 'success');
             } catch {
+              showNotification('Failed to copy to clipboard', 'error');
+            }
+          }
+        },
+        {
+          label: 'Copy issue link',
+          action: async () => {
+            const link = new URL(routePath({ view: 'issue', projectId: issue.project_id, issueId: issue.id }), location.origin).href;
+            try {
+              await navigator.clipboard.writeText(link);
+              showNotification(`Copied the link to #${issue.id} to clipboard`, 'success');
+            } catch {
+              // The clipboard API only works over HTTPS and on localhost (docs/frontend.md "Routing").
               showNotification('Failed to copy to clipboard', 'error');
             }
           }

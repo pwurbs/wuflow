@@ -1,4 +1,5 @@
 import { singleFlight, errorMessage } from './utils.ts';
+import { loginUrl } from './routes.ts';
 import type { CalendarDate, Comment, HistoryEntry, Issue, Label, MyIssue, PositionUpdate, Project, Release, StatusConfig, Task, User } from './models.ts';
 import type { IssueStatus } from './status-config.ts';
 import type { Priority } from './domain-constants.ts';
@@ -119,7 +120,7 @@ async function renewSession(): Promise<boolean> {
     await sessionExpiredHandler();
     return true;
   }
-  globalThis.location.href = '/login';
+  globalThis.location.href = loginUrl(globalThis.location.pathname);
   return false;
 }
 

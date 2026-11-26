@@ -78,6 +78,14 @@ export function getStatusOptions(cfg: StatusNames = getActiveStatusConfig()): St
     return opts;
 }
 
+// The view that lists issues of this status: the Backlog the open ones, the Archive the archived
+// ones, the Board all others.
+export function viewForIssueStatus(status: IssueStatus): 'board' | 'backlog' | 'archive' {
+    if (status === STATUS_OPEN) return 'backlog';
+    if (status === STATUS_ARCHIVE) return 'archive';
+    return 'board';
+}
+
 // Returns the display label for a given status key using cfg (default: the selected project's).
 // Falls back to the raw status key if not found (e.g. for archived issues).
 export function getStatusLabel(statusKey: string, cfg: StatusNames = getActiveStatusConfig()): string {

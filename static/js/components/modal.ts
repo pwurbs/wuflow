@@ -30,6 +30,15 @@ let issueLoad: Promise<void> | null = null; // Pending background revalidation o
 let issueCheckFailed = false; // The revalidation failed, so there is no ETag yet (see etagForSave)
 let issueLoadSeq = 0; // Bumped per open/close so a late revalidation can't touch another issue
 let hasSavedDuringSession = false; // Tracks whether any save occurred in this modal session
+let doneRunning = false; // Done is saving or asking before it closes (see closeFromHistory)
+
+// The URL of the open issue (docs/frontend.md "Routing"): onShow when the dialog shows an
+// issue (opened or moved to another project), onClose when it closes, however that happens.
+export interface ModalRouting {
+  onShow: (issue: Issue) => void;
+  onClose: () => void;
+}
+let routing: ModalRouting | null = null;
 
 // Label, release and status options of the dialog's project: the open issue's project, or
 // the project chosen for a new issue. Kept here instead of in state, so the board's state
@@ -44,9 +53,10 @@ let projectOptionsPending = false;
 let sidebarReadOnly = false;
 const PROJECT_OPTION_TRIGGERS = new Set(['status-trigger', 'label-trigger', 'release-trigger']);
 
-export function setupModal(refreshApp: RefreshApp, rerenderViews: RerenderView) {
+export function setupModal(refreshApp: RefreshApp, rerenderViews: RerenderView, modalRouting: ModalRouting | null = null) {
   refreshAppCallback = refreshApp;
   rerenderViewsCallback = rerenderViews;
+  routing = modalRouting;
   const form = byId('issue-form', HTMLFormElement);
 
   // Global checking of state is tricky if we don't have reference to 'currentIssue' variable in app.ts
@@ -176,6 +186,7 @@ export function openModal(issue: Issue | null = null) {
     renderModalDropdowns(current);
     setupEditModal(current);
     issueLoad = revalidateInBackground(current, seq);
+    routing?.onShow(current);
   } else {
     issueLoad = null;
     setCurrentIssue(null);
@@ -512,7 +523,33 @@ export function closeModal() {
   issueLoadSeq++;
   resetTaskForm();
   syncUnloadListener();
+  routing?.onClose();
   if (refreshAppCallback) refreshAppCallback();
+}
+
+export function isIssueModalOpen() {
+  return !byId('issue-modal').classList.contains('hidden');
+}
+
+// True if closing now would lose text: an editor of the issue holds unsaved text, or a new
+// issue has a title or description.
+export function hasUnsavedText() {
+  if (state.currentIssue) return hasEditorText();
+  return byId('title', HTMLInputElement).value.trim() !== '' || byId('description-editor', HTMLTextAreaElement).value.trim() !== '';
+}
+
+// Back or Forward while the dialog is open: closes it, after asking "Discard changes?" if text
+// would be lost. Resolves false if the dialog stays open: the user keeps editing, or Done is
+// already saving or asking before it closes.
+export async function closeFromHistory(): Promise<boolean> {
+  if (doneRunning) return false;
+  if (hasUnsavedText() && !(await confirmDiscard(true))) return false;
+  // Let queued field saves finish first, so closing the modal does not drop them (as Done does).
+  await issueSaveChain;
+  if (!isIssueModalOpen()) return true;
+  leaveEditors();
+  closeModal();
+  return true;
 }
 
 /**
@@ -952,6 +989,15 @@ function setupInlineEditing() {
 }
 
 async function handleDone() {
+  doneRunning = true;
+  try {
+    await finishAndClose();
+  } finally {
+    doneRunning = false;
+  }
+}
+
+async function finishAndClose() {
   const descEditor = byId('description-editor', HTMLTextAreaElement);
 
   // Let queued field saves finish first, so closing the modal does not drop them.
@@ -1022,10 +1068,14 @@ function hasNewTaskText() {
   return byId('new-task-title', HTMLInputElement).value.trim() !== '';
 }
 
+function hasEditorText() {
+  return isEditing() || hasNewTaskText() || getOpenCommentDraft() !== null;
+}
+
 // The browser asks before leaving the page only while an editor holds unsaved text. The
 // listener is not kept permanently, because it keeps some browsers from caching the page.
 function syncUnloadListener() {
-  if (isEditing() || hasNewTaskText() || getOpenCommentDraft()) {
+  if (hasEditorText()) {
     window.addEventListener('beforeunload', preventNavigation);
   } else {
     window.removeEventListener('beforeunload', preventNavigation);
@@ -1183,6 +1233,7 @@ async function moveIssueToProject(projectId: number) {
   // The server reset label, release and status: the dropdowns now show the new project's options.
   renderModalDropdowns(updated);
   setupEditModal(updated);
+  routing?.onShow(updated);
   showNotification('Project changed', 'info');
 }
 

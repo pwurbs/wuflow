@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    can, userCan,
+    can, userCan, canOpenView,
     ROLE_SYSADMIN, ROLE_ADMIN, ROLE_USER,
     ACTION_LIST_ISSUES, ACTION_GET_ISSUE, ACTION_CREATE_ISSUE, ACTION_UPDATE_ISSUE,
     ACTION_DELETE_ISSUE, ACTION_ARCHIVE_ISSUE, ACTION_UNARCHIVE_ISSUE,
@@ -138,5 +138,27 @@ describe('userCan()', () => {
 
     it('returns false for user without role', () => {
         expect(userCan({}, ACTION_DELETE_ISSUE)).toBe(false);
+    });
+});
+
+describe('canOpenView', () => {
+    it.each([
+        [ROLE_SYSADMIN, 'project-settings', true],
+        [ROLE_ADMIN, 'project-settings', true],
+        [ROLE_USER, 'project-settings', false],
+        [ROLE_SYSADMIN, 'system-settings', true],
+        [ROLE_ADMIN, 'system-settings', false],
+        [ROLE_USER, 'system-settings', false],
+    ] as const)('%s may open %s: %s', (role, view, allowed) => {
+        expect(canOpenView({ role }, view, 1)).toBe(allowed);
+    });
+
+    it.each(['my-work', 'board', 'backlog', 'archive', 'releases'] as const)('every role may open %s', (view) => {
+        expect(canOpenView({ role: ROLE_USER }, view, 1)).toBe(true);
+    });
+
+    it('denies the settings without a user', () => {
+        expect(canOpenView(null, 'project-settings', 1)).toBe(false);
+        expect(canOpenView(null, 'system-settings', null)).toBe(false);
     });
 });

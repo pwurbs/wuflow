@@ -103,6 +103,17 @@ describe('api', () => {
       expect(location.href).toBe('/login');
     });
 
+    it('asks the login page to return to the app path on screen', async () => {
+      vi.stubGlobal('location', { href: '', pathname: '/projects/2/issues/9' });
+      vi.mocked(fetch)
+        .mockResolvedValueOnce(makeResponse(401, ''))
+        .mockResolvedValueOnce(makeResponse(401, ''));
+
+      await expect(fetchActiveIssuesByProject(1)).rejects.toThrow();
+
+      expect(location.href).toBe('/login?next=%2Fprojects%2F2%2Fissues%2F9');
+    });
+
     it('issues only one refresh request for concurrent 401s (mutex)', async () => {
       const { promise: deferredRefresh, resolve: resolveRefresh } = Promise.withResolvers<void>();
 
@@ -559,6 +570,13 @@ describe('api', () => {
     it('still redirects to /login and does not reject when the request fails', async () => {
       vi.mocked(fetch).mockRejectedValue(new Error('down'));
       await expect(logout()).resolves.toBeUndefined();
+      expect(location.href).toBe('/login');
+    });
+
+    it('does not ask the login page to return: the user left on purpose', async () => {
+      vi.stubGlobal('location', { href: '', pathname: '/projects/2/backlog' });
+      vi.mocked(fetch).mockResolvedValue(makeResponse(200, {}));
+      await logout();
       expect(location.href).toBe('/login');
     });
   });

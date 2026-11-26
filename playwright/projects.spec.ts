@@ -278,7 +278,7 @@ test.describe('Project switch while data is loading', () => {
     b = (await create('b', CONFIG_B)).project;
 
     await page.evaluate(id => localStorage.setItem('wuflow_selectedProjectId', String(id)), a.id);
-    await page.reload();
+    await page.goto('/'); // only "/" uses the stored project, a project in the URL wins
     await expect(page.locator('#project-selector-text')).toHaveText(a.name);
     await expect(page.locator('.board-columns .column-header h2')).toHaveText(['Todo', 'A-One', 'A-Three', 'Done']);
   });

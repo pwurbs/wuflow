@@ -1,4 +1,10 @@
 
+# 1.6.0
+
+- Views, projects and issues now have their own URL, so bookmarks, reloads, shared links and the browser's Back and Forward work
+- After the login, wuFlow now returns to the page that was opened
+- The context menu of a card can now copy a link to the issue
+
 # 1.5.1
 
 - Board column names may now contain umlauts, accented letters and hyphens

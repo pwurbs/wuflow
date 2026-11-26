@@ -13,8 +13,11 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"os/signal"
+	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -383,9 +386,60 @@ func HandleStaticFiles(next http.Handler) http.HandlerFunc {
 
 		// If we get here, no valid session exists
 		LogInfo("Unauthenticated access, redirecting to login", "path", path, "ip", GetClientIP(r))
-		w.Header().Set("Location", loginPath)
+		w.Header().Set("Location", loginLocation(r.URL.EscapedPath()))
 		w.WriteHeader(http.StatusFound)
 	}
+}
+
+// loginLocation is the login page, asked to return to escapedPath after the login if it is an
+// app path other than "/". The Location always points to /login, so it cannot lead to another
+// site; checking next only keeps anything but an app path out of it. login.ts checks next again
+// before it follows it (docs/user-management.md "Login Redirect").
+func loginLocation(escapedPath string) string {
+	if escapedPath == "/" || !isAppPath(escapedPath) {
+		return loginPath
+	}
+	return loginPath + "?next=" + url.QueryEscape(escapedPath)
+}
+
+// appPathPattern and appGlobalPaths are the URL scheme of the app (docs/frontend.md "Routing"):
+// /, /projects/{id}/{view}, /projects/{id}/issues/{id} and the views without a project. Mirror of
+// APP_PATH and GLOBAL_VIEWS in static/js/routes.ts: change both together. \d is ASCII only in
+// Go regexps.
+var appPathPattern = regexp.MustCompile(`^/(?:projects/([1-9]\d{0,14})/(?:issues/([1-9]\d{0,14})|([a-z]+)))?$`)
+
+var appGlobalPaths = []string{"/my-work", "/system-settings"}
+
+// appViewSegments are the views a project has a URL for, the {view} of /projects/{id}/{view}.
+var appViewSegments = []string{"board", "backlog", "archive", "releases", "settings"}
+
+// isAppPath reports whether the escaped URL path is a page of the app. The escaped form keeps
+// an encoded slash (%2F) from passing as a path separator.
+func isAppPath(escapedPath string) bool {
+	if slices.Contains(appGlobalPaths, escapedPath) {
+		return true
+	}
+	m := appPathPattern.FindStringSubmatch(escapedPath)
+	return m != nil && (m[3] == "" || slices.Contains(appViewSegments, m[3]))
+}
+
+// serveAppPaths serves index.html for every app path, so a reload, a bookmark or a shared link
+// opens the app at that view; the app reads the view from the URL. Other paths pass unchanged.
+// Like http.StripPrefix it rewrites a copy of the request, so the access log keeps the real path.
+func serveAppPaths(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !isAppPath(r.URL.EscapedPath()) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		r2 := new(http.Request)
+		*r2 = *r
+		r2.URL = new(url.URL)
+		*r2.URL = *r.URL
+		r2.URL.Path = "/"
+		r2.URL.RawPath = ""
+		next.ServeHTTP(w, r2)
+	})
 }
 
 // staticRoot is the directory of the embedded filesystem that holds the Vite
@@ -414,7 +468,8 @@ const revalidateCacheControl = "no-cache"
 //     route has its own file server rooted at assets/, so no request path,
 //     however encoded, can reach a file outside it, e.g. the app's index.html.
 //   - /login: the login page, public.
-//   - everything else: the app, behind the login.
+//   - everything else: the app, behind the login. App paths (isAppPath) get index.html,
+//     other paths the file of that name or 404.
 //
 // ValidatePathMiddleware is intentionally NOT applied; we only protect the API.
 // GET only; the mux returns 405 for any other method.
@@ -435,7 +490,7 @@ func registerStaticRoutes(mux *http.ServeMux, staticFS fs.FS) error {
 
 	mux.Handle("GET /"+assetsDir+"/", WithLogging(SecurityHeadersMiddleware(assets)))
 	mux.Handle("GET "+loginPath, WithLogging(SecurityHeadersMiddleware(HandleLoginHTML(pages))))
-	mux.Handle("GET /", WithLogging(SecurityHeadersMiddleware(HandleStaticFiles(pages))))
+	mux.Handle("GET /", WithLogging(SecurityHeadersMiddleware(HandleStaticFiles(serveAppPaths(pages)))))
 	return nil
 }
 

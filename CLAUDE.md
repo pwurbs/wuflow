@@ -59,8 +59,9 @@ tell Explore agents not to fall back to grep/find. grep/find only for what it do
 - The diff is checked against every rule in [Project rules](#project-rules) and the docs listed under [Docs](#docs) for the changed areas; any rule not met is named in the report, with a question.
 
 ## Wrap-up
-- Run the doc-sync subagent (.claude/agents/doc-sync.md): it mirrors docs/ and README into
-  the GitHub wiki (separate repo, sibling checkout `../wuflow.wiki`).
+- After the maintainer has reviewed the doc changes, run the doc-sync subagent
+  (.claude/agents/doc-sync.md): it mirrors docs/ and README into the GitHub wiki (separate repo,
+  sibling checkout `../wuflow.wiki`).
 - The maintainer commits the wiki right before a release; don't remind about uncommitted wiki changes.
 
 ## Project rules

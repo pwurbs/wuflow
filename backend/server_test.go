@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -1023,6 +1024,149 @@ func TestStaticRoutesNoBypass(t *testing.T) {
 				t.Errorf("got %d with body %q, want no app page without a session", rr.Code, rr.Body.String())
 			}
 		})
+	}
+}
+
+func TestIsAppPath(t *testing.T) {
+	for _, p := range []string{
+		"/", "/my-work", "/system-settings",
+		"/projects/1/board", "/projects/1/backlog", "/projects/1/archive", "/projects/1/releases", "/projects/1/settings",
+		"/projects/7/issues/42", "/projects/123456789012345/issues/123456789012345",
+	} {
+		if !isAppPath(p) {
+			t.Errorf("isAppPath(%q) = false, want true", p)
+		}
+	}
+	for _, p := range []string{
+		"", "/my-work/", "/system-settings/", "/system-settings/users", "/projects", "/my-work?x=1", "/projects/1/board/", "/projects/1", "/projects/1/", "/projects/1/issues", "/projects/1/issues/",
+		"/projects/0/board", "/projects/01/board", "/projects/x/board", "/projects/-1/board", "/projects/1/issues/0",
+		"/projects/1234567890123456/board", "/projects/1/Board", "/projects/1/unknown", "/projects/1/project-settings",
+		"/projects/1%2Fboard", "/projects/%31/board", "/projects/١/board",
+		"/index.html", "/login", "/api/projects", "/assets/app-AbC1.js", "/projects/1/assets/app-AbC1.js",
+		"//evil.com", "/\\evil.com", "https://evil.com", "/projects/1/board?x=1", "/projects/1/board#x",
+	} {
+		if isAppPath(p) {
+			t.Errorf("isAppPath(%q) = true, want false", p)
+		}
+	}
+}
+
+// TestStaticAppPaths: every app path gets index.html exactly like "/" (session check, cache
+// headers, 304), everything else stays a 404.
+func TestStaticAppPaths(t *testing.T) {
+	InitSecretKey("testsecret")
+	fsys := staticTestFS()
+	mux := http.NewServeMux()
+	if err := registerStaticRoutes(mux, fsys); err != nil {
+		t.Fatalf("registerStaticRoutes: %v", err)
+	}
+	etags, err := computeETags(fsys)
+	if err != nil {
+		t.Fatalf("computeETags: %v", err)
+	}
+	token, _ := GenerateAccessToken(&User{ID: 1, Email: "test@example.com", Role: RoleAdmin, Active: true})
+	get := func(path string, auth bool, ifNoneMatch string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", path, nil)
+		if auth {
+			req.AddCookie(&http.Cookie{Name: cookieAccessToken, Value: token})
+		}
+		if ifNoneMatch != "" {
+			req.Header.Set("If-None-Match", ifNoneMatch)
+		}
+		rr := httptest.NewRecorder()
+		mux.ServeHTTP(rr, req)
+		return rr
+	}
+
+	for _, p := range []string{"/my-work", "/system-settings", "/projects/1/board", "/projects/2/backlog", "/projects/2/archive", "/projects/2/releases", "/projects/2/settings", "/projects/2/issues/42"} {
+		t.Run(p, func(t *testing.T) { assertAppPage(t, get, p, etags["/index.html"]) })
+	}
+
+	for _, p := range []string{
+		"/my-work/", "/projects/1/board/", "/projects/0/board", "/projects/x/board", "/projects/1/unknown",
+		"/projects/1%2Fboard", "/api/unknown", "/projects/1/assets/app-AbC1.js", "/assets/missing.js",
+	} {
+		t.Run(p, func(t *testing.T) {
+			assertCacheResponse(t, get(p, true, ""), http.StatusNotFound, "", "")
+		})
+	}
+}
+
+// assertAppPage checks that path delivers the app page like "/": with a session 200 and 304,
+// without one a redirect to the login that returns to path.
+func assertAppPage(t *testing.T, get func(path string, auth bool, ifNoneMatch string) *httptest.ResponseRecorder, path, etag string) {
+	t.Helper()
+	rr := get(path, true, "")
+	assertCacheResponse(t, rr, http.StatusOK, revalidateCacheControl, etag)
+	if rr.Body.String() != "APP PAGE" {
+		t.Errorf("body = %q, want the app page", rr.Body.String())
+	}
+	assertCacheResponse(t, get(path, true, etag), http.StatusNotModified, revalidateCacheControl, etag)
+	rr = get(path, false, "")
+	if want := "/login?next=" + url.QueryEscape(path); rr.Code != http.StatusFound || rr.Header().Get("Location") != want {
+		t.Errorf("without session: got %d with Location %q, want 302 with %q", rr.Code, rr.Header().Get("Location"), want)
+	}
+}
+
+// TestLoginLocation: the login redirect asks to return only to app paths; anything else,
+// in particular a path that could lead to another site, gets the plain login page.
+func TestLoginLocation(t *testing.T) {
+	tests := []struct{ path, want string }{
+		{"/projects/2/issues/5", "/login?next=%2Fprojects%2F2%2Fissues%2F5"},
+		{"/my-work", "/login?next=%2Fmy-work"},
+		{"/projects/1/settings", "/login?next=%2Fprojects%2F1%2Fsettings"},
+		{"/", "/login"},
+		{"/index.html", "/login"},
+		{"/api/projects", "/login"},
+		{"/projects/1/unknown", "/login"},
+		{"//evil.com", "/login"},
+		{"/%2F%2Fevil.com", "/login"},
+		{"/\\evil.com", "/login"},
+		{"/%5Cevil.com", "/login"},
+		{"/projects/1%2Fboard", "/login"},
+		{"/projects/1/board%0d%0aSet-Cookie:x=1", "/login"},
+	}
+	for _, tt := range tests {
+		if got := loginLocation(tt.path); got != tt.want {
+			t.Errorf("loginLocation(%q) = %q, want %q", tt.path, got, tt.want)
+		}
+	}
+}
+
+// TestStaticRoutesLoginRedirect: the redirect is built from the request as it arrives, so an
+// encoded path that only decodes to an app path gets no next.
+func TestStaticRoutesLoginRedirect(t *testing.T) {
+	InitSecretKey("testsecret")
+	mux := http.NewServeMux()
+	if err := registerStaticRoutes(mux, staticTestFS()); err != nil {
+		t.Fatalf("registerStaticRoutes: %v", err)
+	}
+	for path, want := range map[string]string{
+		"/projects/3/backlog":   "/login?next=%2Fprojects%2F3%2Fbacklog",
+		"/projects/3%2Fbacklog": "/login",
+		"/":                     "/login",
+		"/unknown":              "/login",
+	} {
+		rr := httptest.NewRecorder()
+		mux.ServeHTTP(rr, httptest.NewRequest("GET", path, nil))
+		if rr.Code != http.StatusFound || rr.Header().Get("Location") != want {
+			t.Errorf("GET %s: got %d with Location %q, want 302 with %q", path, rr.Code, rr.Header().Get("Location"), want)
+		}
+	}
+}
+
+// TestServeAppPathsKeepsRequest: the rewrite to "/" works on a copy, so the access log
+// (WithLogging) still shows the path that was requested.
+func TestServeAppPathsKeepsRequest(t *testing.T) {
+	var served string
+	handler := serveAppPaths(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { served = r.URL.Path }))
+	req := httptest.NewRequest("GET", "/projects/3/issues/9", nil)
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+	if served != "/" {
+		t.Errorf("served path = %q, want /", served)
+	}
+	if req.URL.Path != "/projects/3/issues/9" {
+		t.Errorf("request path changed to %q", req.URL.Path)
 	}
 }
 

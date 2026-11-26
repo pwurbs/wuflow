@@ -2,7 +2,7 @@ import { state, setFilterLabel, setFilterPriority, setFilterAssignee, setFilterR
 import type { Filter, UserFilter } from '../state.ts';
 import type { Label, Project, Release, User } from '../models.ts';
 import type { Priority } from '../domain-constants.ts';
-import type { RefreshApp, RerenderView } from '../list-utils.ts';
+import type { RerenderView } from '../list-utils.ts';
 import { PRIORITY_OPTIONS, RELEASE_STATUS_CLOSED } from '../domain-constants.ts';
 import { logout, updateCurrentUser } from '../api.ts';
 import { byId, showNotification, getUserInitials, onGuardedSubmit, errorMessage, containsTarget, sortByName, createOption } from '../utils.ts';
@@ -182,9 +182,13 @@ export function bindSearchClear(input: HTMLInputElement, clear: HTMLElement) {
 
 // ─── Project Selector ──────────────────────────────────────────────────────────
 
-let _onProjectChange: RefreshApp | null = null;
+// Called after the selected project changed: 'chosen' by the user in the selector, or 'fallback'
+// because the selected project (previousId) is not in the list (any more).
+export type ProjectChange = (reason: 'chosen' | 'fallback', previousId: number | null) => void;
 
-export function initProjectSelector(onProjectChange: RefreshApp) {
+let _onProjectChange: ProjectChange | null = null;
+
+export function initProjectSelector(onProjectChange: ProjectChange) {
   _onProjectChange = onProjectChange;
 
   // Restore last selected project from browser storage
@@ -217,18 +221,20 @@ export function updateProjectSelectorOptions(projects: Project[]) {
 
   const fallback = projects.length > 0 ? projects[0].id : null;
   if (state.selectedProjectId !== fallback && !projects.some(p => p.id === state.selectedProjectId)) {
+    const previousId = state.selectedProjectId;
     selectProject(fallback);
-    if (_onProjectChange) _onProjectChange();
+    _onProjectChange?.('fallback', previousId);
   }
 
   // Sorted only for display: the fallback above stays the first project from the server (the default project).
   sortByName(projects, p => p.name).forEach(project => {
     const option = createOption(project.name, (e) => {
       e.stopPropagation();
+      const previousId = state.selectedProjectId;
       selectProject(project.id);
       updateProjectButtonLabel(btn, project.name);
       optionsDiv.classList.add('hidden');
-      if (_onProjectChange) _onProjectChange();
+      _onProjectChange?.('chosen', previousId);
     });
     option.classList.toggle('selected', state.selectedProjectId === project.id);
     option.dataset.value = String(project.id);
