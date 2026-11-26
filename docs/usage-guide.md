@@ -15,8 +15,9 @@ Only users having the sysadmin role are allowed to access the system settings vi
 
 wuFlow is built with a clearly arranged layout that combines all relevant information in one view:
 - **Main Menu**: In the left sidebar, you can switch between the different views of the application, in three sections: your personal view (My Work), the selected project (New issue, Backlog, Board, Archive, Releases, Project Settings) and the system (System Settings)
+- **Links**: Every view and every opened issue has its own address in the browser. Bookmark it, reload it or send it to a colleague, and the browser's Back and Forward buttons move between the views. Ctrl/Cmd-click on a menu entry opens the view in a new tab. If you are not logged in, wuFlow opens the page after the login.
 - **My Work**: Your active issues across all projects in one view, with your personal planning (see [The My Work View](#the-my-work-view))
-- **Board** (Main view): Displays issues in the usual Kanban style with configurable columns. You can freely drag and drop issues between columns and change the order within one column. Click on an issue card to view and adapt details.
+- **Board** (Main view): Displays issues in the usual Kanban style with configurable columns. You can freely drag and drop issues between columns and change the order within one column. Click on an issue card to view and adapt details. Right-click a card on the Board or in the Backlog for its context menu: move it to the top or bottom, set or remove high priority, assign it to yourself or unassign it, copy the issue ID or a link to it.
 - **Planning Sidebar**: Placed on the right, this simple calendar view allows you to plan issues by dragging them to a specific date. This allows you additionally to plan issues and tasks over the next 10 days, keeping an eye on upcoming deadlines.
 - **User Menu**: In the top right corner, there is the menu of the currently logged in user, shown with its name. Opened, it shows the email and role, password management and log out.
 - **Project Selection**: Select the project for which you want to see issues on the boards and in the planning sidebar.
@@ -76,7 +77,7 @@ Click on **Save** to create the issue. There will be a green notification toast 
 <img src="screenshots/issue.png" alt="Issue Details" width="900">
 
 ### Editing Issues
-Click on an issue card to view and adapt details. In addition to title and description, there are these properties available:
+Click on an issue card to view and adapt details. The address of the opened issue can be shared as a link, or copied without opening the issue via **Copy issue link** in the context menu of the card (right-click). Back closes the issue, after asking if unsaved text would be lost. In addition to title and description, there are these properties available:
 - **Status**: The current status of the issue (OPEN, TODO, the configured board column names, DONE). The ARCHIVED status can only be entered in the Archive view or when clicking the "Archive Issue" button.
 - **Planned Date(s)**: Here you can assign one or more dates when you intend to work on this issue or define a follow-up date. If set, then the issue is placed in the planning sidebar. As an alternative, the planned date can be set by dragging the issue card on the board onto one of the days in the planning sidebar.
 - **Deadline**: Here you can assign a deadline for the issue. If set, then the issue is considered in the planning sidebar. See the Planning section below for more details.

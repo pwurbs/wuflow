@@ -20,6 +20,7 @@ A quick map of how routing, handlers, and DB access fit together in `backend/`. 
 - **Method+path routing** — `mux.Handle("PUT /api/projects/{pId}/issues/{id}", …)`. The mux returns `405` automatically when the path matches but the method doesn't. Don't reintroduce per-handler method switches.
 - **Literal-before-wildcard** is handled by the mux: `/issues/active` always wins over `/issues/{id}` when both match. Registration order doesn't matter.
 - **`APIMux`** is the production entry point — full middleware chain (auth, rate limit, JSON-content-type, etc.). Tests use a parallel test-only mux (`bareAPIMux` in `testhelpers_test.go`) with no middleware and inject context manually.
+- **Static routes** — `registerStaticRoutes` serves the frontend: the build assets, the login page and the app's `index.html` for every app path (`isAppPath`, a copy of the URL scheme in `static/js/routes.ts`). See [Frontend → Delivery](frontend.md#delivery) and [Routing](frontend.md#routing).
 
 ## Anatomy of a route line
 
