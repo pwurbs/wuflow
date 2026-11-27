@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 
@@ -130,6 +130,130 @@ describe('renderMarkdown', () => {
       // The start="2" attribute must not trigger the strippedHTML warning.
       withAttrHookTrigger('start', { start: true });
       expect(renderMarkdownWithReport('1. - 2. April').strippedHTML).toBe(false);
+    });
+  });
+});
+
+// Issue references depend on how marked tokenizes, so these tests use the real marked and DOMPurify.
+describe('issue references', () => {
+  let real: typeof import('../markdown.ts');
+
+  beforeAll(async () => {
+    vi.doUnmock('marked');
+    vi.doUnmock('dompurify');
+    vi.resetModules();
+    real = await import('../markdown.ts');
+  });
+
+  function render(md: string): HTMLElement {
+    const container = document.createElement('div');
+    container.innerHTML = real.renderMarkdown(md);
+    return container;
+  }
+
+  // [href, text] of every link in the rendered Markdown.
+  function links(md: string): string[][] {
+    return [...render(md).querySelectorAll('a')].map(a => [a.getAttribute('href') ?? '', a.textContent]);
+  }
+
+  describe('#id becomes a link to the issue', () => {
+    it.each([
+      ['#12', '12'],
+      ['see #12.', '12'],
+      ['(#12)', '12'],
+      ['**#12**', '12'],
+      ['- #12', '12'],
+      ['| #12 |\n|---|', '12'],
+      ['# #12', '12'],
+      ['line\n#12', '12'],
+      ['#123456789012345', '123456789012345'],
+      ['#12-3', '12'],
+      ['#999999 does not exist', '999999'],
+    ])('%j', (md, id) => {
+      expect(links(md)).toEqual([[`/issues/${id}`, `#${id}`]]);
+    });
+
+    it('links every reference separated by a space', () => {
+      expect(links('#1 #2')).toEqual([['/issues/1', '#1'], ['/issues/2', '#2']]);
+    });
+
+    it('links only the first of two references without a space, the second follows a digit', () => {
+      expect(links('#1#2')).toEqual([['/issues/1', '#1']]);
+      expect(render('#1#2').textContent).toBe('#1#2\n');
+    });
+
+    it('passes DOMPurify without a report, the allowlist is enough', () => {
+      expect(real.renderMarkdownWithReport('see #12').strippedHTML).toBe(false);
+    });
+  });
+
+  // The reference stays visible as typed: as "#" with its digits (without the escaping backslash).
+  describe('#id stays text', () => {
+    it.each([
+      ['after a letter', 'a#12'],
+      ['after a non-ASCII letter', 'Größe#12'],
+      ['after a digit', '1#12'],
+      ['after an underscore', 'x_#12'],
+      ['after a slash', '/#12'],
+      ['in a path', 'docs/#12'],
+      ['after &', '&#12 x'],
+      ['with a leading zero', '#012'],
+      ['zero', '#0'],
+      ['with more than 15 digits', '#1234567890123456'],
+      ['followed by a letter', '#12abc'],
+      ['followed by a non-ASCII letter', '#12ä'],
+      ['escaped', '\\#12'],
+      ['in inline code', '`#12`'],
+      ['in a code block', '```\n#12\n```'],
+      ['in an indented code block', '    #12'],
+      ['in the text of a link', '[see #12](https://example.com)'],
+      ['in the text of a reference link', '[see #12][r]\n\n[r]: https://example.com'],
+      ['in the text of a raw <a> tag', '<a href="https://example.com">see #12</a>'],
+      ['as the fragment of a URL', 'https://example.com/page#12'],
+    ])('%s: %j', (_case, md) => {
+      const hrefs = links(md).map(([href]) => href);
+      expect(hrefs.some(href => href.startsWith('/issues/'))).toBe(false);
+      expect(render(md).textContent).toContain(/#\d+/.exec(md)?.[0]);
+    });
+
+    it('keeps an HTML entity such as &#39; intact, at the start of a line and after a token too', () => {
+      const md = 'it&#39;s\n&#39;quoted&#39; **b**&#39;s';
+      expect(links(md)).toEqual([]);
+      // The line break renders as <br>, which has no text.
+      expect(render(md).textContent).toBe("it's'quoted' b's\n");
+    });
+  });
+
+  describe('an issue URL of this instance', () => {
+    const url = () => `${location.origin}/issues/12`;
+
+    it.each([
+      ['as a bare URL', (u: string) => `see ${u}.`],
+      ['in angle brackets', (u: string) => `<${u}>`],
+      ['as a link whose text is the URL', (u: string) => `[${u}](${u})`],
+    ])('shows as #id %s, the href stays', (_case, md) => {
+      expect(links(md(url()))).toEqual([[url(), '#12']]);
+    });
+
+    it('keeps the title of the link', () => {
+      const a = render(`[${url()}](${url()} "Issue")`).querySelector('a');
+      expect(a?.textContent).toBe('#12');
+      expect(a?.getAttribute('title')).toBe('Issue');
+    });
+  });
+
+  describe('other URLs stay as they are', () => {
+    it.each([
+      ['a link with its own text', (o: string) => [`[the bug](${o}/issues/12)`, 'the bug']],
+      ['with a query', (o: string) => [`${o}/issues/12?tab=history`, `${o}/issues/12?tab=history`]],
+      ['with a fragment', (o: string) => [`${o}/issues/12#c3`, `${o}/issues/12#c3`]],
+      ['another origin', () => ['https://example.com/issues/12', 'https://example.com/issues/12']],
+      ['another app path', (o: string) => [`${o}/projects/1/board`, `${o}/projects/1/board`]],
+      ['an issue ID with a leading zero', (o: string) => [`${o}/issues/012`, `${o}/issues/012`]],
+      ['a relative path', () => ['[/issues/12](/issues/12)', '/issues/12']],
+    ])('%s', (_case, build) => {
+      const [md, text] = build(location.origin);
+      expect(links(md).map(([, linkText]) => linkText)).toEqual([text]);
     });
   });
 });

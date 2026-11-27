@@ -1,5 +1,7 @@
 import { test, expect } from './fixtures';
-import { createIssue, createRelease, navigateTo, openIssueByTitle, selectPriority, selectStatus, waitForIssueSave, waitForToast, isoDateFromToday } from './helpers/test-utils';
+import { createIssue, createIssueViaAPI, createRelease, navigateTo, openIssueByTitle, selectPriority, selectStatus, waitForIssueSave, waitForToast, isoDateFromToday } from './helpers/test-utils';
+
+const DEFAULT_PROJECT_ID = 1;
 
 test.describe('Issue Edit Operations', () => {
   test.beforeEach(async ({ page, login }) => {
@@ -64,6 +66,30 @@ test.describe('Issue Edit Operations', () => {
     await expect(preview.locator('table')).toHaveCount(1);
     await expect(preview.locator('th').first()).toHaveText('Header 1');
     await expect(preview.locator('td').first()).toHaveText('Cell');
+  });
+
+  test('#id in the description opens the issue in a new tab without starting to edit', async ({ page }) => {
+    const targetTitle = 'Description Reference Target';
+    const targetId = await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, targetTitle, { status: 'Todo' });
+    const sourceId = await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, 'Description Reference Source', {
+      status: 'Todo',
+      description: `Depends on #${targetId}`,
+    });
+    await page.goto(`/issues/${sourceId}`);
+
+    const reference = page.locator('#description-preview a');
+    await expect(reference).toHaveText(`#${targetId}`);
+    await expect(reference).toHaveAttribute('href', `/issues/${targetId}`);
+
+    const opened = page.context().waitForEvent('page');
+    await reference.click();
+    const tab = await opened;
+    await expect(tab).toHaveURL(`/issues/${targetId}`);
+    await expect(tab.locator('#title')).toHaveValue(targetTitle);
+    await tab.close();
+
+    await expect(page).toHaveURL(`/issues/${sourceId}`);
+    await expect(page.locator('#description-editor')).toBeHidden();
   });
 
   test('change issue status', async ({ page }) => {

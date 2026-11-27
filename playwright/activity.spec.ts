@@ -1,5 +1,7 @@
 import { test, expect } from './fixtures';
-import { createIssue, openIssueByTitle, waitForToast, navigateTo } from './helpers/test-utils';
+import { createIssue, createIssueViaAPI, openIssueByTitle, waitForToast, navigateTo } from './helpers/test-utils';
+
+const DEFAULT_PROJECT_ID = 1;
 
 test.describe('Issue Activity (History + Comments)', () => {
   test.beforeEach(async ({ page, login }) => {
@@ -153,6 +155,38 @@ test.describe('Issue Activity (History + Comments)', () => {
 
     expect(page.url()).toBe(appUrl);
     await expect(page.locator('#issue-modal')).toBeVisible();
+  });
+
+  test('#id in a comment links to the issue, and a pasted issue URL shows as #id', async ({ page }) => {
+    const targetTitle = 'Reference Target Issue';
+    const id = await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, targetTitle, { status: 'Todo' });
+    await createIssue(page, { title: 'Reference Source Issue', status: 'Todo' });
+    await openIssueByTitle(page, 'Reference Source Issue');
+    const issueUrl = new URL(`/issues/${id}`, page.url()).href;
+    const typed = `See #${id} and ${issueUrl}`;
+
+    await page.fill('#new-comment-body', typed);
+    await page.click('#add-comment-btn');
+    await waitForToast(page, 'Comment added');
+
+    const comment = page.locator('.comment-item').first();
+    const references = comment.locator('.comment-body a');
+    await expect(references).toHaveText([`#${id}`, `#${id}`]);
+    await expect(references.nth(0)).toHaveAttribute('href', `/issues/${id}`);
+    await expect(references.nth(1)).toHaveAttribute('href', issueUrl);
+
+    const opened = page.context().waitForEvent('page');
+    await references.nth(0).click();
+    const tab = await opened;
+    await expect(tab).toHaveURL(`/issues/${id}`);
+    await expect(tab.locator('#title')).toHaveValue(targetTitle);
+    await tab.close();
+    await expect(page.locator('#issue-modal')).toBeVisible();
+
+    // Only the rendering changes: the comment keeps the text as typed.
+    await comment.hover();
+    await comment.locator('.comment-edit-btn').click();
+    await expect(comment.locator('.comment-edit-input')).toHaveValue(typed);
   });
 
   test('delete a comment', async ({ page }) => {

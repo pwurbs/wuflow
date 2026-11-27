@@ -1,5 +1,6 @@
-import { marked } from 'marked';
+import { marked, type TokenizerAndRendererExtension, type Token, type Tokens } from 'marked';
 import DOMPurify from 'dompurify';
+import { parseRoute, routePath } from './routes.ts';
 
 // marked's own header is a plain comment that the minifier drops; this legal
 // comment (/*!) keeps its copyright notice in the bundle. DOMPurify's header is
@@ -9,6 +10,73 @@ import DOMPurify from 'dompurify';
 // gfm: GitHub Flavored Markdown (~~strikethrough~~, autolinks, etc.)
 // breaks: single newline → <br>, matching textarea UX
 marked.use({ gfm: true, breaks: true });
+
+// Issue references (docs/markdown-security.md): only the rendering changes, the stored text stays
+// as typed. The ID format (no leading zero, at most 15 digits) is the one of parseRoute.
+const WORD_CHAR = /[\p{L}\p{N}_]/u;
+// Characters before "#" that make it part of something else: a word, an HTML entity (&#39;), a path.
+const NO_REFERENCE_AFTER = /[\p{L}\p{N}_&/]/u;
+const REFERENCE = /^#(\d+)/;
+
+function issueIdOfPath(pathname: string): number | null {
+  const route = parseRoute(pathname);
+  return route?.view === 'issue' ? route.issueId : null;
+}
+
+// "#123" becomes a link to issue 123, whether or not it exists. Code is not lexed inline, so it
+// needs no rule here, and inLink covers the text of Markdown links and of raw <a> tags.
+const issueReference: TokenizerAndRendererExtension = {
+  name: 'issueReference',
+  level: 'inline',
+  start(src) {
+    const index = src.indexOf('#');
+    return index === -1 ? undefined : index;
+  },
+  tokenizer(src, tokens) {
+    if (this.lexer.state.inLink) return undefined;
+    const before = tokens.at(-1)?.raw.at(-1);
+    if (before !== undefined && NO_REFERENCE_AFTER.test(before)) return undefined;
+    const match = REFERENCE.exec(src);
+    if (!match || WORD_CHAR.test(src.charAt(match[0].length))) return undefined;
+    if (issueIdOfPath(`/issues/${match[1]}`) === null) return undefined;
+    return { type: 'issueReference', raw: match[0] };
+  },
+  renderer(token) {
+    const issueId = Number(token.raw.slice(1));
+    return `<a href="${routePath({ view: 'issue', issueId })}">#${issueId}</a>`;
+  },
+};
+
+// The issue ID of a link to an issue of this instance whose text is its URL, else null.
+function ownIssueLinkId(token: Tokens.Link): number | null {
+  if (token.text !== token.href) return null;
+  let url: URL;
+  try {
+    url = new URL(token.href);
+  } catch {
+    return null; // a relative or malformed href is not an issue URL of this instance
+  }
+  if (url.origin !== location.origin || url.search !== '' || url.hash !== '') return null;
+  return issueIdOfPath(url.pathname);
+}
+
+// marked's Token union includes extension tokens with any `type`, so comparing `type` alone does
+// not narrow it. Only marked's own link tokens have the type 'link'.
+function isLink(token: Token): token is Tokens.Link {
+  return token.type === 'link';
+}
+
+// A pasted issue URL of this instance shows as "#123", its href stays. marked renders an autolink
+// from `text` and [url](url) from `tokens`, so both are set.
+function showOwnIssueLinkAsReference(token: Token) {
+  if (!isLink(token)) return;
+  const issueId = ownIssueLinkId(token);
+  if (issueId === null) return;
+  token.text = `#${issueId}`;
+  token.tokens = [{ type: 'text', raw: token.text, text: token.text }];
+}
+
+marked.use({ extensions: [issueReference], walkTokens: showOwnIssueLinkAsReference });
 
 // DOMPurify allowlist — only tags and attributes that safe Markdown can produce.
 // javascript: and data: URIs are stripped by DOMPurify by default.

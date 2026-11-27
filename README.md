@@ -27,7 +27,7 @@ Why wuFlow and full feature overview → [wuflow.dev](https://wuflow.dev)
 - Change history per issue
 - Labels, filters, text search
 - Users and roles, safe concurrent editing
-- Markdown descriptions and comments
+- Markdown descriptions and comments, with references to other issues
 
 Planned features are listed in the [roadmap on wuflow.dev](https://wuflow.dev/#roadmap).
 

@@ -41,6 +41,7 @@ Through our `PURIFY_CONFIG` via DOMPurify, only a strict subset of HTML elements
 | Lists (`-`, `1.`)     | `<ul>`, `<ol>`, `<li>` | **Allowed** (Attribute on `<ol>`: `start`) |
 | Paragraphs / Linebreaks | `<p>`, `<br>`     | **Allowed**         |
 | Links (`[text](url)`) | `<a>`              | **Allowed** (Attributes: `href`, `title`, `target`, `rel`) |
+| Issue references (`#123`) | `<a href="/issues/123">` | **Allowed**, no extra tag or attribute. The `href` is built from the digits only. An issue URL of this instance whose link text is the URL shows as `#123` and keeps its `href` (see scenario 6) |
 | Code (`inline`, block)| `<code>`, `<pre>`  | **Allowed** (Attribute `class` only on `<code>` and only as one `language-…` class, which marked emits for fenced blocks that name a language; `class` on any other element is stripped, so content can't apply the app's own CSS classes) |
 | GFM Tables (`\| … \|`) | `<table>`, `<thead>`, `<tbody>`, `<tr>`, `<th>`, `<td>` | **Allowed** (Attribute `align` allowed for column alignment; marked emits `align="left\|center\|right"`) |
 | Horizontal Rule (`---`) | `<hr>`               | **Allowed**         |
@@ -160,3 +161,22 @@ Warning: Often hides/swallows text immediately following the tag because the bro
 Hello <script> alert("I truncated this text");
 Everything after this point might vanish in Preview mode because there is no closing script tag!
 ```
+
+### 🟢 6. Issue References
+Converted only when rendering, the stored text stays as typed. Replace `https://wuflow.example.com` with the address of your instance. No security alert.
+
+````markdown
+Links: #12, (#12), **#12**, and #999999 even if that issue does not exist.
+
+No links: a#12, Größe#12, docs/#12, it&#39;s, #012, #1234567890123456, #12abc, \#12, `#12`, [see #12](https://example.com)
+
+```
+#12 in a code block
+```
+
+Shows as #12: https://wuflow.example.com/issues/12 and <https://wuflow.example.com/issues/12>
+
+Stays as typed: [the bug](https://wuflow.example.com/issues/12), https://wuflow.example.com/issues/12?tab=history, https://example.com/issues/12
+````
+
+A click on a reference opens the issue in a new tab, an unknown number shows "Issue not found".
