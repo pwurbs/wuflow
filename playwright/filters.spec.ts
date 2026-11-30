@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { test, expect } from './fixtures';
-import { createIssue, createRelease, navigateTo, selectAssignee, selectStatus, openIssueByTitle, isoDateFromToday } from './helpers/test-utils';
+import { createIssue, createRelease, expectQuickTooltip, navigateTo, selectAssignee, selectStatus, openIssueByTitle, isoDateFromToday } from './helpers/test-utils';
 
 test.describe('Filtering and Search', () => {
   test.beforeEach(async ({ page, login }) => {
@@ -44,11 +44,19 @@ test.describe('Filtering and Search', () => {
     await page.fill('#search-input', 'Clear Alpha');
     await expect(clear).toBeVisible();
     await expect(page.locator('.board-card:has-text("Clear Beta")')).toBeHidden();
+    await expect(clear).toHaveAccessibleName('Clear search');
+    await expectQuickTooltip(page, clear, 'Clear search');
 
     await clear.click();
     await expect(page.locator('#search-input')).toHaveValue('');
     await expect(clear).toBeHidden();
     await expect(page.locator('.board-card:has-text("Clear Beta")')).toBeVisible();
+
+    // The same with the keyboard
+    await page.fill('#search-input', 'Clear Alpha');
+    await clear.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#search-input')).toHaveValue('');
   });
 
   test('filter issues by priority', async ({ page }) => {
@@ -173,10 +181,31 @@ test.describe('Filtering and Search', () => {
     await expect(page.locator('.board-card:has-text("' + title2 + '")')).toBeHidden();
 
     // Clear filter
+    await expectQuickTooltip(page, page.locator('#user-filter-btn .toolbar-icon-clear'), 'Clear filter');
     await page.click('#user-filter-btn .toolbar-icon-clear');
 
     await expect(page.locator('.board-card:has-text("' + title1 + '")')).toBeVisible();
     await expect(page.locator('.board-card:has-text("' + title2 + '")')).toBeVisible();
+  });
+
+  test('in a narrow window the filters shrink instead of widening the page, a chosen value as wide as its list', async ({ page }) => {
+    const pageOverflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    for (const view of ['board', 'backlog', 'my-work'] as const) {
+      await navigateTo(page, view);
+      await expect.poll(pageOverflow).toBeLessThanOrEqual(0);
+    }
+
+    await navigateTo(page, 'board');
+    await page.click('#user-filter-btn');
+    await page.click('#user-filter-options .custom-option:has-text("Admin User")');
+    await expect(page.locator('#user-filter-btn')).toContainText('Assignee: Admin User');
+    await expect.poll(pageOverflow).toBeLessThanOrEqual(0);
+
+    // With room, the chosen value gets the width of the list's entries (--dropdown-options-max-width)
+    await page.setViewportSize({ width: 1920, height: 720 });
+    const listWidth = await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dropdown-options-max-width')));
+    await expect.poll(async () => (await page.locator('#user-filter-btn').boundingBox())?.width).toBe(listWidth);
   });
 
   test('opening a filter list closes the one that is open', async ({ page }) => {

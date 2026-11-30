@@ -16,7 +16,7 @@ function taskDeadlineHTML(deadline: CalendarDate | null) {
 export function showTaskDeadlineStatus(li: HTMLElement, task: Task, issue: Issue) {
   const status = getTaskDeadlineStatus(task, issue);
   bySelector(li, '.task-deadline-display').classList.toggle('overdue', status.late);
-  bySelector(li, '.task-deadline-container').title = status.late ? status.reason : 'Set Deadline';
+  bySelector(li, '.task-deadline-container').dataset.tooltip = status.late ? status.reason : 'Set Deadline';
   return status;
 }
 
@@ -52,9 +52,9 @@ export function renderTasks(tasks: Task[], container: HTMLElement, currentIssue:
                         <span class="task-deadline task-deadline-display">${taskDeadlineHTML(task.deadline)}</span>
                         <input type="date" id="task-deadline-${taskId}" name="task_deadline_${taskId}" class="task-deadline-input" value="${escapeHtml(task.deadline ?? '')}">
                     </div>
-                    <div class="delete-task-btn" title="Delete Task">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                    </div>
+                    <button type="button" class="delete-task-btn" aria-label="Delete Task" data-tooltip="Delete Task">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
                 </div>
             </div>
         `;

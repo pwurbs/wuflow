@@ -90,6 +90,17 @@ describe('quick tooltip', () => {
     other.remove();
   });
 
+  it('shows the content of a template child instead of the text, as a copy', () => {
+    host.dataset.tooltip = '';
+    const template = document.createElement('template');
+    template.innerHTML = '<ul><li>First task</li><li>Second task</li></ul>';
+    host.appendChild(template);
+    host.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    expect(tooltip()?.querySelectorAll('li')).toHaveLength(2);
+    expect(tooltip()?.textContent).toBe('First taskSecond task');
+    expect(template.content.querySelectorAll('li')).toHaveLength(2);
+  });
+
   it('shows nothing for an element whose text is not loaded yet', () => {
     host.dataset.tooltip = '';
     showTooltip(host);

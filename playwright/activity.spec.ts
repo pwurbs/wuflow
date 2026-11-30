@@ -86,6 +86,31 @@ test.describe('Issue Activity (History + Comments)', () => {
     }
   });
 
+  test('the comment buttons are named and explain themselves in a quick tooltip', async ({ page }) => {
+    await createIssue(page, { title: 'Comment Tips Issue', status: 'Todo' });
+    await openIssueByTitle(page, 'Comment Tips Issue');
+
+    await page.fill('#new-comment-body', 'Tip comment');
+    for (const [selector, name] of [['#cancel-comment-btn', 'Cancel'], ['#add-comment-btn', 'Add comment']]) {
+      await expect(page.locator(selector)).toHaveAccessibleName(name);
+      await expectQuickTooltip(page, page.locator(selector), name);
+    }
+    await page.click('#add-comment-btn');
+    await waitForToast(page, 'Comment added');
+
+    const comment = page.locator('.comment-item').first();
+    await comment.hover();
+    for (const [selector, name] of [['.comment-edit-btn', 'Edit comment'], ['.comment-delete-btn', 'Delete comment']]) {
+      await expect(comment.locator(selector)).toHaveAccessibleName(name);
+      await expectQuickTooltip(page, comment.locator(selector), name);
+    }
+    await comment.locator('.comment-edit-btn').click();
+    for (const [selector, name] of [['.inline-cancel-btn', 'Cancel'], ['.inline-save-btn', 'Save']]) {
+      await expect(comment.locator(selector)).toHaveAccessibleName(name);
+      await expectQuickTooltip(page, comment.locator(selector), name);
+    }
+  });
+
   test('edit an existing comment', async ({ page }) => {
     await createIssue(page, { title: 'Comment Edit Issue', status: 'Todo' });
     await openIssueByTitle(page, 'Comment Edit Issue');

@@ -15,6 +15,9 @@ const issue = makeIssue({
   ],
 });
 
+// The list of open tasks: the content of the quick tooltip of the task count.
+const taskList = (card: HTMLElement) => bySelector(card, '.board-task-info > template', HTMLTemplateElement).content;
+
 describe('createCardElement', () => {
   it.each([
     ['board card', true],
@@ -25,8 +28,24 @@ describe('createCardElement', () => {
     expect(card.textContent).not.toMatch(/📅|☐/u);
     expect(bySelector(card, '.board-task-icon').textContent).toBe('');
     expect(bySelector(card, '.board-task-icon').getAttribute('aria-hidden')).toBe('true');
-    expect(bySelector(card, '.tooltip-icon').textContent).toBe('');
-    expect(bySelector(card, '.tooltip-deadline').textContent.trim()).not.toBe('');
+    expect(bySelector(taskList(card), '.tooltip-icon').textContent).toBe('');
+    expect(bySelector(taskList(card), '.tooltip-deadline').textContent.trim()).not.toBe('');
+  });
+
+  it.each([
+    ['board card', true],
+    ['backlog row', false],
+  ])('%s lists only the open tasks in the quick tooltip of the task count', (_, isBoard) => {
+    const card = createCardElement(issue, isBoard);
+    expect(bySelector(card, '.board-task-info').hasAttribute('data-tooltip')).toBe(true);
+    expect([...taskList(card).querySelectorAll('.tooltip-title')].map(t => t.textContent)).toEqual(['Open task']);
+  });
+
+  it('board card without open tasks has no tooltip at the task count', () => {
+    const allDone = makeIssue({ ...issue, tasks: [makeTask({ id: 2, title: 'Done task', done: true })] });
+    const info = bySelector(createCardElement(allDone, true), '.board-task-info');
+    expect(info.hasAttribute('data-tooltip')).toBe(false);
+    expect(info.querySelector('template')).toBeNull();
   });
 
   it.each([
@@ -35,7 +54,7 @@ describe('createCardElement', () => {
   ])('%s shows the deadline day itself, not the day before', (_, isBoard, selector) => {
     const card = createCardElement(issue, isBoard);
     expect(bySelector(card, selector).textContent).toBe(new Date(2030, 4, 10).toLocaleDateString(navigator.language, { month: 'numeric', day: 'numeric', year: 'numeric' }));
-    expect(bySelector(card, '.tooltip-deadline').textContent).toBe(new Date(2030, 4, 9).toLocaleDateString(navigator.language, { month: 'numeric', day: 'numeric' }));
+    expect(bySelector(taskList(card), '.tooltip-deadline').textContent).toBe(new Date(2030, 4, 9).toLocaleDateString(navigator.language, { month: 'numeric', day: 'numeric' }));
   });
 });
 

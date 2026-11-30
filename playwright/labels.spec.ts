@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createIssue, navigateTo, waitForToast } from './helpers/test-utils';
+import { createIssue, expectQuickTooltip, navigateTo, waitForToast } from './helpers/test-utils';
 
 test.describe('Label Management', () => {
   test.beforeEach(async ({ page, login }) => {
@@ -71,6 +71,8 @@ test.describe('Label Management', () => {
 
     // Find and click the delete button for this label — requires admin password confirmation
     const labelItem = page.locator('#ps-labels-list .label-item:has-text("ToDelete")');
+    await expect(labelItem.locator('.delete-label-btn')).toHaveAccessibleName('Delete Label');
+    await expectQuickTooltip(page, labelItem.locator('.delete-label-btn'), 'Delete Label');
     await labelItem.locator('.delete-label-btn').click();
     await expect(page.locator('#admin-confirm-modal')).toBeVisible();
     await page.fill('#admin-confirm-password', workerServer.adminPassword);

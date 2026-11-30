@@ -25,3 +25,35 @@
   visibility: visible;
   opacity: 1;
 }
+
+/* Open tasks of a card (components/card.ts): a list in the quick tooltip */
+.task-list-tooltip {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.task-list-tooltip li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+  line-height: 1.4;
+}
+
+.task-list-tooltip li:last-child {
+  margin-bottom: 0;
+}
+
+.task-list-tooltip .tooltip-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.task-list-tooltip .tooltip-deadline {
+  margin-left: auto;
+  color: var(--muted-text);
+  white-space: nowrap;
+}

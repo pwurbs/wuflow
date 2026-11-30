@@ -31,7 +31,7 @@ function updateFilterButtonState(btn: HTMLElement, defaultText: string, selected
     const clearIcon = document.createElement('span');
     clearIcon.className = 'toolbar-icon-clear';
     clearIcon.innerHTML = '&times;';
-    clearIcon.title = 'Clear filter';
+    clearIcon.dataset.tooltip = 'Clear filter';
     clearIcon.addEventListener('click', (e) => {
       e.stopPropagation();
       clearHandler();

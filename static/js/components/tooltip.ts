@@ -1,4 +1,4 @@
-// Quick tooltip (docs/frontend.md "Style Structure"): the data-tooltip text of the element under
+// Quick tooltip (docs/frontend.md "Style Structure"): the data-tooltip content of the element under
 // the mouse, shown in one element on the body, so no scrolling area can clip it.
 
 // Closest distance of the tooltip to the window edge, in px.
@@ -32,14 +32,22 @@ export function tooltipPosition(
   return { left, top };
 }
 
-// Shows the tooltip of el, if it has a text. Also for a text set while the mouse is on el.
+// A direct <template> child gives structured content, such as the open tasks of a card. Otherwise
+// the data-tooltip text.
+function tooltipContent(el: HTMLElement): Node | null {
+  const template = el.querySelector(':scope > template');
+  if (template instanceof HTMLTemplateElement) return template.content.cloneNode(true);
+  return el.dataset.tooltip ? document.createTextNode(el.dataset.tooltip) : null;
+}
+
+// Shows the tooltip of el, if it has content. Also for a text set while the mouse is on el.
 export function showTooltip(el: HTMLElement) {
-  const text = el.dataset.tooltip;
-  if (!text) return;
+  const content = tooltipContent(el);
+  if (!content) return;
   const tip = tooltipElement();
   host?.removeAttribute('aria-describedby');
   host = el;
-  tip.textContent = text;
+  tip.replaceChildren(content);
   const gap = Number.parseFloat(getComputedStyle(tip).getPropertyValue('--tooltip-gap')) || 0;
   const { left, top } = tooltipPosition(el.getBoundingClientRect(), tip.getBoundingClientRect(), window.innerWidth, gap);
   tip.style.left = `${left}px`;

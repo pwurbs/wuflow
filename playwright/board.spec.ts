@@ -1,9 +1,23 @@
 import { test, expect } from './fixtures';
-import { createIssue, createRelease, selectAssignee, openIssueByTitle, navigateTo, isIssueSaveResponse, isoDateFromToday } from './helpers/test-utils';
+import { createIssue, createIssueViaAPI, createRelease, expectQuickTooltip, selectAssignee, openIssueByTitle, navigateTo, isIssueSaveResponse, isoDateFromToday } from './helpers/test-utils';
 
 test.describe('Board Functionality', () => {
   test.beforeEach(async ({ login }) => {
     await login();
+  });
+
+  test('a card explains its late deadline and lists its open tasks in quick tooltips', async ({ page }) => {
+    const title = `TipCard_${Date.now()}`;
+    const id = await createIssueViaAPI(page.request, 1, title, { status: 'Todo', deadline: '2020-01-01' });
+    for (const task of ['First open task', 'Second open task']) {
+      const res = await page.request.post(`/api/issues/${id}/tasks`, { data: { title: task } });
+      expect(res.status()).toBe(201);
+    }
+    await page.reload();
+
+    const card = page.locator('.board .card', { hasText: title });
+    await expectQuickTooltip(page, card.locator('.board-card-deadline'), 'Overdue!');
+    await expectQuickTooltip(page, card.locator('.board-task-info'), /First open task[\s\S]*Second open task/);
   });
 
   test('board displays all four columns', async ({ page }) => {

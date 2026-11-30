@@ -29,10 +29,12 @@ export function renderPlannedDateChips(issue: Pick<Issue, 'planned_dates'> | nul
   });
 
   // Add Button
-  const addBtn = document.createElement('div');
+  const addBtn = document.createElement('button');
+  addBtn.type = 'button';
   addBtn.className = 'date-chip-add';
-  addBtn.innerHTML = '+';
-  addBtn.title = 'Add Date';
+  addBtn.textContent = '+';
+  addBtn.setAttribute('aria-label', 'Add Date');
+  addBtn.dataset.tooltip = 'Add Date';
 
   // Hidden Date Input for picking
   const picker = document.createElement('input');
@@ -46,7 +48,11 @@ export function renderPlannedDateChips(issue: Pick<Issue, 'planned_dates'> | nul
   picker.style.width = '0';
   picker.style.height = '0';
 
-  addBtn.appendChild(picker);
+  // Next to the button, not inside it: a button must not contain an input. The wrapper places
+  // the browser's date picker at the button.
+  const addWrap = document.createElement('span');
+  addWrap.className = 'date-chip-add-wrap';
+  addWrap.append(addBtn, picker);
 
   addBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -64,7 +70,7 @@ export function renderPlannedDateChips(issue: Pick<Issue, 'planned_dates'> | nul
     }
   });
 
-  container.appendChild(addBtn);
+  container.appendChild(addWrap);
 }
 
 function createDateChip(dateStr: CalendarDate, saveDates: SaveDates) {

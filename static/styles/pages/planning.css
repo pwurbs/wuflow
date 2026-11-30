@@ -85,6 +85,8 @@
 }
 
 .planning-item-remove {
+  background: none;
+  border: none;
   color: var(--danger-text);
   cursor: pointer;
   font-size: var(--fs-xl);

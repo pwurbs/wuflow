@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createIssue, openIssueByTitle, waitForToast } from './helpers/test-utils';
+import { createIssue, expectQuickTooltip, openIssueByTitle, waitForToast } from './helpers/test-utils';
 
 test.describe('Issue Edit Modal Behavior', () => {
   test.beforeEach(async ({ page, login }) => {
@@ -129,6 +129,7 @@ test.describe('Issue Edit Modal Behavior', () => {
 
     // Content extends below the fold, so the cue is shown.
     await expect(cue).toHaveClass(/visible/);
+    await expectQuickTooltip(page, cue, 'Scroll to bottom');
 
     await cue.click();
 
@@ -139,6 +140,26 @@ test.describe('Issue Edit Modal Behavior', () => {
 
     // Nothing left below the fold — the cue hides itself again.
     await expect(cue).not.toHaveClass(/visible/);
+  });
+
+  test('the description editor buttons are named and explain themselves in a quick tooltip', async ({ page }) => {
+    const title = `EditorTips_${Date.now()}`;
+    await createIssue(page, { title, status: 'Todo' });
+    await openIssueByTitle(page, title);
+    await page.click('#description-preview');
+
+    const buttons: [string, string][] = [
+      ['#editor-btn-bold', 'Bold'], ['#editor-btn-italic', 'Italic'], ['#editor-btn-strike', 'Strikethrough'],
+      ['#editor-btn-link', 'Link'], ['#editor-btn-h1', 'Heading 1'], ['#editor-btn-h2', 'Heading 2'],
+      ['#editor-btn-ul', 'Bullet List'], ['#editor-btn-ol', 'Numbered List'], ['#editor-btn-code', 'Code'],
+      ['#editor-btn-table', 'Insert Table'], ['#md-preview-toggle', 'Toggle Preview'],
+      ['#desc-cancel-btn', 'Cancel'], ['#desc-save-btn', 'Save'],
+    ];
+    for (const [selector, name] of buttons) {
+      const button = page.locator(selector);
+      await expect(button).toHaveAccessibleName(name);
+      await expectQuickTooltip(page, button, name);
+    }
   });
 
   test('top marker appears after scrolling down and jumps back to the top', async ({ page }) => {
@@ -155,6 +176,7 @@ test.describe('Issue Edit Modal Behavior', () => {
     await scrollArea.evaluate(el => { el.scrollTop = 300; });
     await expect(up).toHaveClass(/visible/);
     await expect(page.locator('#title')).toBeInViewport();
+    await expectQuickTooltip(page, up, 'Scroll to top');
 
     await up.click();
     await expect.poll(() => scrollArea.evaluate(el => el.scrollTop)).toBeLessThanOrEqual(4);

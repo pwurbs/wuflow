@@ -112,7 +112,7 @@ describe('planning.ts', () => {
 
       expect(badge.tagName).toBe('SPAN');
       expect(badge.textContent).toBe('Oct 15');
-      expect(badge.title).toBe('Deadline');
+      expect(badge.dataset.tooltip).toBe('Deadline');
       expect(badge.className).toBe('planning-item-deadline ');
     });
 
@@ -122,7 +122,7 @@ describe('planning.ts', () => {
       assert(badge);
 
       expect(badge.textContent).toBe('Oct 5');
-      expect(badge.title).toBe('Overdue!');
+      expect(badge.dataset.tooltip).toBe('Overdue!');
       expect(badge.classList.contains('overdue')).toBe(true);
     });
 
@@ -134,7 +134,7 @@ describe('planning.ts', () => {
       const badge = createDeadlineBadge(issue);
       assert(badge);
 
-      expect(badge.title).toBe('Task Deadline');
+      expect(badge.dataset.tooltip).toBe('Task Deadline');
     });
 
     it('shows Planned Late warning if planned date > deadline', () => {
@@ -148,7 +148,7 @@ describe('planning.ts', () => {
 
       expect(badge.textContent).toBe('Oct 12');
       expect(badge.classList.contains('overdue')).toBe(true);
-      expect(badge.title).toBe('Planned late!');
+      expect(badge.dataset.tooltip).toBe('Planned late!');
     });
 
     it('uses latest planned date for late warning if no specific date provided', () => {
@@ -162,7 +162,7 @@ describe('planning.ts', () => {
       assert(badge);
 
       expect(badge.classList.contains('overdue')).toBe(true);
-      expect(badge.title).toBe('Planned late!');
+      expect(badge.dataset.tooltip).toBe('Planned late!');
     });
 
     // Same rules as the deadline on the card (getDeadlineStatus / getTaskDeadlineStatus).
@@ -173,7 +173,7 @@ describe('planning.ts', () => {
       assert(badge);
 
       expect(badge.classList.contains('overdue')).toBe(true);
-      expect(badge.title).toBe('Past release date!');
+      expect(badge.dataset.tooltip).toBe('Past release date!');
     });
 
     it('warns if a task deadline without issue deadline is after the release date', () => {
@@ -186,7 +186,7 @@ describe('planning.ts', () => {
       assert(badge);
 
       expect(badge.classList.contains('overdue')).toBe(true);
-      expect(badge.title).toBe('Past release date!');
+      expect(badge.dataset.tooltip).toBe('Past release date!');
     });
 
     it('keeps a deadline before the release date unmarked', () => {
@@ -194,7 +194,7 @@ describe('planning.ts', () => {
       assert(badge);
 
       expect(badge.classList.contains('overdue')).toBe(false);
-      expect(badge.title).toBe('Deadline');
+      expect(badge.dataset.tooltip).toBe('Deadline');
     });
   });
 
@@ -204,8 +204,8 @@ describe('planning.ts', () => {
       [...byId('planning-list').querySelectorAll(`${selector} .planning-item-title`)].map(el => el.textContent);
 
     it('a deadline today is not overdue, one yesterday is', () => {
-      expect(createDeadlineBadge(makeIssue({ id: 1, deadline: '2023-10-10' }))?.title).toBe('Deadline');
-      expect(createDeadlineBadge(makeIssue({ id: 2, deadline: '2023-10-09' }))?.title).toBe('Overdue!');
+      expect(createDeadlineBadge(makeIssue({ id: 1, deadline: '2023-10-10' }))?.dataset.tooltip).toBe('Deadline');
+      expect(createDeadlineBadge(makeIssue({ id: 2, deadline: '2023-10-09' }))?.dataset.tooltip).toBe('Overdue!');
     });
 
     it('shows the badge with the deadline day itself', () => {
@@ -214,8 +214,8 @@ describe('planning.ts', () => {
 
     it('marks a plan one day after the deadline as late, not one on the deadline', () => {
       const issue = makeIssue({ id: 1, deadline: '2023-10-12', planned_dates: ['2023-10-12', '2023-10-13'] });
-      expect(createDeadlineBadge(issue, '2023-10-12')?.title).toBe('Deadline');
-      expect(createDeadlineBadge(issue, '2023-10-13')?.title).toBe('Planned late!');
+      expect(createDeadlineBadge(issue, '2023-10-12')?.dataset.tooltip).toBe('Deadline');
+      expect(createDeadlineBadge(issue, '2023-10-13')?.dataset.tooltip).toBe('Planned late!');
     });
 
     it('puts plans up to day 9 in their day column, from day 10 in Future, before today in Past', () => {

@@ -87,7 +87,7 @@ export async function renderProjectSettingsView() {
 
       labelEl.innerHTML = `
         <span class="label-name">${escapeHtml(label.name)}</span>
-        ${userCan(state.currentUser, ACTION_DELETE_LABEL) ? '<button class="delete-label-btn" title="Delete Label">×</button>' : ''}
+        ${userCan(state.currentUser, ACTION_DELETE_LABEL) ? '<button type="button" class="delete-label-btn" aria-label="Delete Label" data-tooltip="Delete Label">×</button>' : ''}
       `;
 
       const deleteBtn = labelEl.querySelector('.delete-label-btn');
@@ -143,7 +143,7 @@ function renderStatusConfigSection() {
     const plural = orphanCount === 1 ? '' : 's';
     const orphanBadge = (isActive || orphanCount === 0)
       ? ''
-      : `<span class="sc-orphan-badge" title="${orphanCount} hidden issue${plural}">${orphanCount}</span>`;
+      : `<span class="sc-orphan-badge" data-tooltip="${orphanCount} hidden issue${plural}">${orphanCount}</span>`;
     return `
       <div class="sc-box sc-box--configurable ${activeClass}">
         <div class="sc-box-label">Column ${i + 1}${orphanBadge}</div>

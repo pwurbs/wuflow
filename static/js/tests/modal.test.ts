@@ -1204,7 +1204,7 @@ describe('Modal Component', () => {
         answerSave();
         await change('deadline', '2999-01-01');
         expect([1, 2, 3].map(isMarked)).toEqual([true, false, false]);
-        expect(bySelector(row(1), '.task-deadline-container').title).toBe('After issue deadline!');
+        expect(bySelector(row(1), '.task-deadline-container').dataset.tooltip).toBe('After issue deadline!');
       });
 
       it('marks the tasks after the date of a newly chosen release', async () => {
@@ -1212,7 +1212,7 @@ describe('Modal Component', () => {
         answerSave({ release: makeRelease({ id: 2, release_date: '2999-01-01' }) });
         await change('release-select', '2');
         expect([1, 2].map(isMarked)).toEqual([true, false]);
-        expect(bySelector(row(1), '.task-deadline-container').title).toBe('Past release date!');
+        expect(bySelector(row(1), '.task-deadline-container').dataset.tooltip).toBe('Past release date!');
       });
 
       it('removes the mark when the release is cleared', async () => {
@@ -1221,7 +1221,7 @@ describe('Modal Component', () => {
         answerSave({ release: null });
         await change('release-select', '');
         expect(isMarked(1)).toBe(false);
-        expect(bySelector(row(1), '.task-deadline-container').title).toBe('Set Deadline');
+        expect(bySelector(row(1), '.task-deadline-container').dataset.tooltip).toBe('Set Deadline');
       });
     });
 

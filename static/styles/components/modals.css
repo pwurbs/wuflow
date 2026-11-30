@@ -246,6 +246,12 @@
   color: var(--danger-text);
 }
 
+/* Holds the add button and the hidden date input, which anchors the browser's picker */
+.date-chip-add-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
 .date-chip-add {
   width: 24px;
   height: 24px;
@@ -257,7 +263,6 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  position: relative;
   transition: color 0.2s, border-color 0.2s, background-color 0.2s;
   font-size: var(--fs-lg);
   font-weight: var(--fw-regular);

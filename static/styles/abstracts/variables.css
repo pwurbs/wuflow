@@ -90,8 +90,11 @@
   /* Task rows and the row to add one, as high as the empty comment field: its line height, padding
      and border */
   --task-row-height: calc(1.4 * var(--fs-base) + 2 * var(--space-2) + 2px);
-  /* Text filter of the issue views (toolbar) */
+  /* Toolbar filters: their width, and the width they shrink to in narrow windows */
   --issue-filter-input-width: 220px;
+  --issue-filter-input-min-width: 120px;
+  --toolbar-filter-width: 120px;
+  --toolbar-filter-min-width: 80px;
   /* Dropdown lists grow with their entries up to this width, longer entries end in "…" */
   --dropdown-options-max-width: 200px;
   /* Name in the user menu button, longer names end in "…" */

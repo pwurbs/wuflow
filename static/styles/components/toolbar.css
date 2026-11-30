@@ -16,6 +16,44 @@
   position: relative;
 }
 
+/* Narrow windows: like the board columns, the filters shrink down to a minimum width, the search
+   field first. Below that the page scrolls sideways. The filter section takes the free space, so
+   the filters get their normal width. contain: the button's text does not set its minimum width. */
+#filter-container {
+  flex-grow: 1;
+}
+
+#filter-container .custom-select-wrapper {
+  flex: 0 1 var(--toolbar-filter-width);
+  min-width: var(--toolbar-filter-min-width);
+}
+
+/* A chosen value ("Assignee: name") is cut off at the same width as in the list */
+#filter-container .custom-select-wrapper:has(.has-selection) {
+  flex-basis: var(--dropdown-options-max-width);
+}
+
+#filter-container .custom-select-trigger {
+  min-width: 0;
+  contain: inline-size;
+}
+
+#filter-container .custom-select-trigger > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#search-filter-wrapper {
+  flex: 0 3 var(--issue-filter-input-width);
+  min-width: var(--issue-filter-input-min-width);
+}
+
+#search-input {
+  width: 100%;
+  min-width: 0;
+}
+
 /* Separator line between project and filter. The user menu needs none: the free space separates it. */
 #project-selector-container:not(.hidden) + #filter-container {
   border-left: 1px solid var(--card-border);
@@ -85,6 +123,8 @@
 }
 
 .toolbar-icon-clear {
+  background: none;
+  border: none;
   font-size: var(--fs-lg);
   font-weight: var(--fw-bold);
   color: var(--muted-text);
@@ -157,11 +197,6 @@
   transition: border-color 0.2s ease, background-color 0.2s ease;
   /* height: 34px; Removed to match button auto height */
   /* box-sizing: border-box; Inherited from reset */
-}
-
-/* Wide enough for its placeholder */
-#search-input {
-  width: var(--issue-filter-input-width);
 }
 
 .search-input:hover {

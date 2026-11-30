@@ -25,6 +25,18 @@ test.describe('Release Lifecycle', () => {
     await expectQuickTooltip(page, row.locator('.release-stats-nav-icon'), 'View on board');
   });
 
+  test('the × in the release search is named, explains itself and works with the keyboard', async ({ page }) => {
+    const clear = page.locator('#release-search-clear');
+    await page.fill('#release-search-input', 'anything');
+    await expect(clear).toBeVisible();
+    await expect(clear).toHaveAccessibleName('Clear search');
+    await expectQuickTooltip(page, clear, 'Clear search');
+    await clear.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#release-search-input')).toHaveValue('');
+    await expect(clear).toBeHidden();
+  });
+
   test('edit a release', async ({ page }) => {
     const name = `Edit_${Date.now().toString().slice(-6)}`;
     const updated = `Upd_${Date.now().toString().slice(-6)}`;

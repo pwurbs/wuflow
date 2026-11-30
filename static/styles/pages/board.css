@@ -52,8 +52,6 @@
 .column-content {
   padding: var(--space-4) var(--board-column-padding-x) var(--space-2);
   flex: 1;
-  overflow: visible;
-  /* Allow tooltip to overflow */
   min-height: 100px;
 }
 
@@ -117,75 +115,15 @@
   gap: 4px;
 }
 
-.board-task-tooltip {
-  display: none;
-  position: absolute;
-  top: 52px;
-  left: auto;
-  right: -28px;
-  /* Align with next column left border (8px padding + 20px gap) */
-  width: 258px;
-  /* Maintain left position (230px from right) */
-  background-color: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: var(--radius-float);
-  padding: 8px;
-  z-index: 100;
-  box-shadow: var(--shadow-popover);
-}
-
-.board-task-info:hover .board-task-tooltip {
-  display: block;
-}
-
-.board-task-tooltip ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.board-task-tooltip li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--fs-sm);
-  margin-bottom: 4px;
-  color: var(--text-color);
-  line-height: 1.4;
-}
-
-.board-task-tooltip li:last-child {
-  margin-bottom: 0;
-}
-
-.board-task-tooltip li.done {
-  text-decoration: line-through;
-  color: var(--muted-text);
-}
-
 /* Open-task box */
 .board-task-icon,
-.board-task-tooltip .tooltip-icon {
+.task-list-tooltip .tooltip-icon {
   display: inline-block;
   width: 9px;
   height: 9px;
   border: 1.5px solid var(--accent-blue);
   border-radius: 2px;
   flex-shrink: 0;
-}
-
-.board-task-tooltip .tooltip-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-
-.tooltip-deadline {
-  margin-left: auto;
-  font-size: var(--fs-2xs);
-  color: var(--muted-text);
-  white-space: nowrap;
 }
 
 /* Align sidebar to the right */

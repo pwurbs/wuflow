@@ -140,9 +140,15 @@ export async function waitForToast(page: Page, expectedText?: string): Promise<v
 
 /**
  * Hovers target and checks the quick tooltip (data-tooltip): it shows text, lies fully inside
- * the window and does not cover target.
+ * the window and does not cover target. Target has no title, which would show a second tooltip.
  */
-export async function expectQuickTooltip(page: Page, target: Locator, text: string): Promise<void> {
+export async function expectQuickTooltip(page: Page, target: Locator, text: string | RegExp): Promise<void> {
+  await expect(target).not.toHaveAttribute('title');
+  // Scroll first, as a user does: the scroll event hides the tooltip, and the browser fires it
+  // only in the next frame, before its animation frame callbacks. hover() alone would scroll and
+  // point in one step, so the late scroll event would hide the tooltip again.
+  await target.scrollIntoViewIfNeeded();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
   await target.hover();
   const tooltip = page.locator('#quick-tooltip');
   await expect(tooltip).toBeVisible();

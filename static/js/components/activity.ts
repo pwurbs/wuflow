@@ -394,7 +394,8 @@ function buildCommentActions(comment: Comment, li: HTMLElement, container: HTMLE
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
     editBtn.className = 'comment-edit-btn';
-    editBtn.title = 'Edit comment';
+    editBtn.setAttribute('aria-label', 'Edit comment');
+    editBtn.dataset.tooltip = 'Edit comment';
     editBtn.innerHTML = EDIT_ICON;
     editBtn.addEventListener('click', () => enterCommentEdit(comment, li, container));
     actions.appendChild(editBtn);
@@ -403,7 +404,8 @@ function buildCommentActions(comment: Comment, li: HTMLElement, container: HTMLE
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'comment-delete-btn';
-    delBtn.title = 'Delete comment';
+    delBtn.setAttribute('aria-label', 'Delete comment');
+    delBtn.dataset.tooltip = 'Delete comment';
     delBtn.innerHTML = DELETE_ICON;
     delBtn.addEventListener('click', () => removeComment(comment));
     actions.appendChild(delBtn);
@@ -478,12 +480,14 @@ function enterCommentEdit(comment: Comment, li: HTMLElement, container: HTMLElem
   const cancel = document.createElement('button');
   cancel.type = 'button';
   cancel.className = 'inline-edit-btn inline-cancel-btn';
-  cancel.title = 'Cancel';
+  cancel.setAttribute('aria-label', 'Cancel');
+  cancel.dataset.tooltip = 'Cancel';
   cancel.textContent = '✕';
   const save = document.createElement('button');
   save.type = 'button';
   save.className = 'inline-edit-btn inline-save-btn';
-  save.title = 'Save';
+  save.setAttribute('aria-label', 'Save');
+  save.dataset.tooltip = 'Save';
   save.textContent = '✓';
   barActions.appendChild(cancel);
   barActions.appendChild(save);

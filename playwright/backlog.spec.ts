@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createIssue, createIssueViaAPI, createRelease, navigateTo, selectStatus, waitForIssueSave } from './helpers/test-utils';
+import { createIssue, createIssueViaAPI, createProjectViaAPI, createRelease, expectQuickTooltip, navigateTo, selectStatus, switchProject, waitForIssueSave } from './helpers/test-utils';
 
 test.describe('Backlog View', () => {
   test.beforeEach(async ({ page, login }) => {
@@ -22,6 +22,26 @@ test.describe('Backlog View', () => {
     // Check headers
     await expect(page.locator('#backlog-todo-section h2')).toContainText('Board (Todo)');
     await expect(page.locator('#backlog-open-section h2')).toContainText('Open');
+  });
+
+  test('the open tasks of the top row show in full in a quick tooltip, and a late deadline explains itself', async ({ page }) => {
+    const request = page.request;
+    const project = `tip_${Date.now().toString().slice(-8)}`;
+    const projectId = await createProjectViaAPI(request, project);
+    const id = await createIssueViaAPI(request, projectId, 'Top row', { status: 'Todo', deadline: '2020-01-01' });
+    for (let i = 1; i <= 6; i++) {
+      const res = await request.post(`/api/issues/${id}/tasks`, { data: { title: `Task ${i}` } });
+      expect(res.status()).toBe(201);
+    }
+    await page.reload();
+    await switchProject(page, { name: project });
+    await navigateTo(page, 'backlog');
+
+    // Six tasks need more room than there is above the top row: the list still shows in full.
+    const row = page.locator('#backlog-view .card', { hasText: 'Top row' });
+    await expectQuickTooltip(page, row.locator('.board-task-info'), /Task 1[\s\S]*Task 6/);
+    await expect(page.locator('#quick-tooltip')).toBeInViewport({ ratio: 1 });
+    await expectQuickTooltip(page, row.locator('.backlog-card-deadline'), 'Overdue!');
   });
 
   test('create issue with Open status appears in Backlog', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createIssue } from './helpers/test-utils';
+import { createIssue, expectQuickTooltip } from './helpers/test-utils';
 
 // Helper: navigate to project settings and ensure the correct project is selected.
 // Waits for the GET /statusconfig response that renderStatusConfigSection triggers after
@@ -120,8 +120,11 @@ test.describe('Board Columns Configuration', () => {
     await goToBoard(page);
     await expect(page.locator('.column[data-status="Stage1"]')).toHaveCount(0);
 
-    // Re-activate Stage1 — issue reappears
+    // The inactive stage counts its hidden issues
     await goToProjectSettings(page);
+    await expectQuickTooltip(page, page.locator('.sc-orphan-badge').first(), /^\d+ hidden issues?$/);
+
+    // Re-activate Stage1 — issue reappears
     await setColumnName(page, 'stage1_name', 'Pending');
     await saveStatusConfig(page);
 

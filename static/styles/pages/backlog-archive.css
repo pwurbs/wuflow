@@ -204,13 +204,6 @@
   color: var(--danger-text);
 }
 
-/* Subtask tooltip opens above the row */
-.backlog-list .board-task-tooltip {
-  top: auto;
-  bottom: 28px;
-  right: 0;
-}
-
 /* Subtask count: match compact row size */
 .backlog-list .board-task-info {
   font-size: var(--fs-sm);

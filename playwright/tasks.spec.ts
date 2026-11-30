@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createIssue, openIssueByTitle, waitForToast, isoDateFromToday } from './helpers/test-utils';
+import { createIssue, expectQuickTooltip, openIssueByTitle, waitForToast, isoDateFromToday } from './helpers/test-utils';
 
 test.describe('Task (Subtask) Management', () => {
   test.beforeEach(async ({ page, login }) => {
@@ -163,6 +163,29 @@ test.describe('Task (Subtask) Management', () => {
     await expect(page.locator('#task-list .task-title-input[value="Task to Delete"]')).toHaveCount(0);
   });
 
+  test('task and planned date buttons explain themselves, and a task is deleted with the keyboard', async ({ page }) => {
+    const title = `TaskTips ${Date.now()}`;
+    await createIssue(page, { title, status: 'Todo' });
+    await openIssueByTitle(page, title);
+    await page.fill('#new-task-title', 'Keyboard Task');
+    await page.click('#add-task-btn');
+    const taskItem = page.locator('#task-list .task-item').filter({ has: page.locator('.task-title-input[value="Keyboard Task"]') });
+    await expect(taskItem).toBeVisible();
+
+    // Without a deadline, the date shows only while the task is edited
+    await taskItem.locator('.task-title-input').click();
+    await expectQuickTooltip(page, taskItem.locator('.task-deadline-container'), 'Set Deadline');
+    const deleteBtn = taskItem.getByRole('button', { name: 'Delete Task' });
+    await expectQuickTooltip(page, deleteBtn, 'Delete Task');
+    await expectQuickTooltip(page, page.getByRole('button', { name: 'Add Date' }), 'Add Date');
+
+    await deleteBtn.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#confirm-modal')).toBeVisible();
+    await page.click('#confirm-ok-btn');
+    await expect(taskItem).toHaveCount(0);
+  });
+
   test('edit task deadline', async ({ page }) => {
     // Create an issue with a task
     await createIssue(page, { title: 'Edit Task Deadline Issue', status: 'Todo' });
@@ -273,6 +296,7 @@ test.describe('Task (Subtask) Management', () => {
         has: page.locator('.task-title-input[value="Overdue Task"]'),
       });
       await expect(taskItem.locator('.task-deadline-display')).toHaveClass(/overdue/);
+      await expectQuickTooltip(page, taskItem.locator('.task-deadline-container'), 'Overdue!');
     });
 
     test('warning toast shown when creating a task with past deadline', async ({ page }) => {

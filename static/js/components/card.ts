@@ -157,7 +157,7 @@ function getBoardCardHTML(issue: Issue, openTasks: number, options: CardOptions)
   const labelColor = issue.label && COLOR_REGEX.test(issue.label.color) ? issue.label.color : '#808080';
   const deadlineStatus = getDeadlineStatus(issue);
   const deadlineClass = deadlineStatus.late ? ' overdue' : '';
-  const deadlineTitle = deadlineStatus.late ? ` title="${deadlineStatus.reason}"` : '';
+  const deadlineTooltip = deadlineStatus.late ? ` data-tooltip="${deadlineStatus.reason}"` : '';
   const stageChip = options.stageName ? `<span class="release-chip stage-chip" title="Status: ${escapeHtml(options.stageName)}">${escapeHtml(options.stageName)}</span>` : '';
   const releaseSlot = options.showRelease === false ? stageChip : getReleaseChipHTML(issue.release);
 
@@ -173,24 +173,8 @@ function getBoardCardHTML(issue: Issue, openTasks: number, options: CardOptions)
                   ${options.showAssignee === false ? '' : getAssigneeBadgeHTML(issue)}
                 </div>
                 <div class="board-card-meta-right">
-                    ${issue.deadline ? `<div class="board-card-deadline${deadlineClass}"${deadlineTitle}>${formatISODate(issue.deadline, { month: 'numeric', day: 'numeric', year: 'numeric' })}</div>` : ''}
-                    <div class="board-task-info">
-                        <span class="board-task-icon" aria-hidden="true"></span>
-                        <span>${openTasks}</span>
-                        ${issue.tasks && openTasks > 0 ? `
-                        <div class="board-task-tooltip">
-                            <ul>
-                                ${(issue.tasks ?? []).filter(t => !t.done).map(t => `
-                                    <li>
-                                        <span class="tooltip-icon" aria-hidden="true"></span>
-                                        <span class="tooltip-title">${escapeHtml(t.title)}</span>
-                                        ${t.deadline ? `<span class="tooltip-deadline">${formatISODate(t.deadline, { month: 'numeric', day: 'numeric' })}</span>` : ''}
-                                    </li>
-                                `).join('')}
-                            </ul>
-                        </div>
-                        ` : ''}
-                    </div>
+                    ${issue.deadline ? `<div class="board-card-deadline${deadlineClass}"${deadlineTooltip}>${formatISODate(issue.deadline, { month: 'numeric', day: 'numeric', year: 'numeric' })}</div>` : ''}
+                    ${taskInfoHTML(issue, openTasks)}
                 </div>
             </div>
         `;
@@ -200,20 +184,7 @@ function getBacklogCardHTML(issue: Issue, openTasks: number, totalTasks: number)
   const labelColor = issue.label && COLOR_REGEX.test(issue.label.color) ? issue.label.color : '#808080';
   const deadlineStatus = getDeadlineStatus(issue);
   const deadlineClass = deadlineStatus.late ? ' overdue' : '';
-  const deadlineTitle = deadlineStatus.late ? ` title="${deadlineStatus.reason}"` : '';
-
-  const taskTooltipHTML = openTasks > 0 ? `
-    <div class="board-task-tooltip">
-        <ul>
-            ${(issue.tasks ?? []).filter(t => !t.done).map(t => `
-                <li>
-                    <span class="tooltip-icon" aria-hidden="true"></span>
-                    <span class="tooltip-title">${escapeHtml(t.title)}</span>
-                    ${t.deadline ? `<span class="tooltip-deadline">${formatISODate(t.deadline, { month: 'numeric', day: 'numeric' })}</span>` : ''}
-                </li>
-            `).join('')}
-        </ul>
-    </div>` : '';
+  const deadlineTooltip = deadlineStatus.late ? ` data-tooltip="${deadlineStatus.reason}"` : '';
 
   return `
     <div class="backlog-card-left">
@@ -224,17 +195,28 @@ function getBacklogCardHTML(issue: Issue, openTasks: number, totalTasks: number)
     <div class="backlog-card-spacer"></div>
     <div class="backlog-card-right">
         ${issue.label ? `<span class="label-chip" title="${escapeHtml(issue.label.name)}" style="background-color: ${labelColor}20; color: ${labelColor}; border: 1px solid ${labelColor};">${escapeHtml(issue.label.name)}</span>` : ''}
-        ${issue.deadline ? `<span class="backlog-card-deadline${deadlineClass}"${deadlineTitle}>${formatISODate(issue.deadline, { month: 'numeric', day: 'numeric', year: 'numeric' })}</span>` : ''}
-        ${totalTasks > 0 ? `
-        <div class="board-task-info">
-            <span class="board-task-icon" aria-hidden="true"></span>
-            <span>${openTasks}</span>
-            ${taskTooltipHTML}
-        </div>
-        ` : ''}
+        ${issue.deadline ? `<span class="backlog-card-deadline${deadlineClass}"${deadlineTooltip}>${formatISODate(issue.deadline, { month: 'numeric', day: 'numeric', year: 'numeric' })}</span>` : ''}
+        ${totalTasks > 0 ? taskInfoHTML(issue, openTasks) : ''}
         ${getReleaseChipHTML(issue.release)}
     </div>
   `;
+}
+
+// Number of open tasks. Their list is the quick tooltip (components/tooltip.ts), as a <template>.
+function taskInfoHTML(issue: Issue, openTasks: number) {
+  const items = (issue.tasks ?? []).filter(t => !t.done).map(t => `
+        <li>
+            <span class="tooltip-icon" aria-hidden="true"></span>
+            <span class="tooltip-title">${escapeHtml(t.title)}</span>
+            ${t.deadline ? `<span class="tooltip-deadline">${formatISODate(t.deadline, { month: 'numeric', day: 'numeric' })}</span>` : ''}
+        </li>`).join('');
+  const tooltip = items ? `<template><ul class="task-list-tooltip">${items}</ul></template>` : '';
+  return `
+    <div class="board-task-info"${tooltip ? ' data-tooltip' : ''}>
+        <span class="board-task-icon" aria-hidden="true"></span>
+        <span>${openTasks}</span>
+        ${tooltip}
+    </div>`;
 }
 
 function getReleaseChipHTML(release: ReleaseRef | null) {

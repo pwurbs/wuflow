@@ -155,6 +155,8 @@
 }
 
 .delete-task-btn {
+  background: none;
+  border: none;
   cursor: pointer;
   color: var(--muted-text);
   font-size: var(--fs-base);

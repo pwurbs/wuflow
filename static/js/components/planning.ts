@@ -221,7 +221,7 @@ export function createDeadlineBadge(issue: Issue, specificDateStr?: CalendarDate
   const badge = document.createElement('span');
   badge.className = `planning-item-deadline ${isWarning ? 'overdue' : ''}`;
   badge.textContent = formatISODate(d, { month: 'short', day: 'numeric' });
-  badge.title = tooltip;
+  badge.dataset.tooltip = tooltip;
   return badge;
 }
 
@@ -311,11 +311,13 @@ function createPlanningItem(issue: Issue, dateStr: CalendarDate, opts: PlanningL
   }
   if (opts.readOnly) return div;
 
-  const removeBtn = document.createElement('span');
+  const removeBtn = document.createElement('button');
+  removeBtn.type = 'button';
   removeBtn.className = 'planning-item-remove';
   // Use SVG to match task delete icon
   removeBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-  removeBtn.title = 'Remove from plan';
+  removeBtn.setAttribute('aria-label', 'Remove from plan');
+  removeBtn.dataset.tooltip = 'Remove from plan';
 
   removeBtn.addEventListener('click', async (e) => {
     e.stopPropagation();

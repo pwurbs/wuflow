@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createIssue, selectAssignee, waitForIssueSave, isoDateFromToday } from './helpers/test-utils';
+import { createIssue, expectQuickTooltip, selectAssignee, waitForIssueSave, isoDateFromToday } from './helpers/test-utils';
 
 test.describe('Planning Panel', () => {
   test.beforeEach(async ({ page, login }) => {
@@ -116,9 +116,11 @@ test.describe('Planning Panel', () => {
     const itemToRemove = dayContainer.locator('.planning-item', { hasText: 'To Be Removed' });
     await expect(itemToRemove).toBeVisible();
 
-    // Click remove button (x) inside the SPECIFIC planning item
-    // Note: The click might be intercepted if the button is small or hidden, but it seems visible in DOM
-    await itemToRemove.locator('.planning-item-remove').click();
+    // The remove button (x) of this planning item, used with the keyboard
+    const removeBtn = itemToRemove.getByRole('button', { name: 'Remove from plan' });
+    await expectQuickTooltip(page, removeBtn, 'Remove from plan');
+    await removeBtn.focus();
+    await page.keyboard.press('Enter');
 
     // Verify it disappears from planning panel
     await expect(itemToRemove).toBeHidden();
@@ -364,7 +366,7 @@ test.describe('Planning Panel', () => {
 
     // Verify badge date
     const badge = item.locator('.planning-item-deadline');
-    await expect(badge).toHaveAttribute('title', 'Task Deadline');
+    await expectQuickTooltip(page, badge, 'Task Deadline');
   });
 
   test('warning shown when planned date is later than deadline', async ({ page }) => {
@@ -407,7 +409,7 @@ test.describe('Planning Panel', () => {
     // Late is shown by the overdue class (red), not by an emoji
     await expect(badge).toHaveClass(/overdue/);
     await expect(badge).not.toContainText(/⚠|⏰/u);
-    await expect(badge).toHaveAttribute('title', 'Planned late!');
+    await expectQuickTooltip(page, badge, 'Planned late!');
   });
 
   test('planned issue shows task deadline badge', async ({ page }) => {
@@ -445,7 +447,7 @@ test.describe('Planning Panel', () => {
 
     const badge = item.locator('.planning-item-deadline');
     await expect(badge).toBeVisible();
-    await expect(badge).toHaveAttribute('title', 'Task Deadline');
+    await expectQuickTooltip(page, badge, 'Task Deadline');
   });
 
   test('issue can be planned on multiple days', async ({ page }) => {
@@ -532,7 +534,7 @@ test.describe('Planning Panel', () => {
     const todayContainer = page.locator(`#day-${todayStr}`);
     const todayItem = todayContainer.locator('.planning-item', { hasText: 'Smart Late Test' });
     // It will have a "Deadline" badge because it has a deadline, but NOT overdue
-    await expect(todayItem.locator('.planning-item-deadline')).toHaveAttribute('title', 'Deadline');
+    await expectQuickTooltip(page, todayItem.locator('.planning-item-deadline'), 'Deadline');
     await expect(todayItem.locator('.planning-item-deadline')).not.toHaveClass(/overdue/);
 
     // Tomorrow instance: Late (Tomorrow > Today)
@@ -541,7 +543,7 @@ test.describe('Planning Panel', () => {
 
     const lateBadge = tomorrowItem.locator('.planning-item-deadline');
     await expect(lateBadge).toBeVisible();
-    await expect(lateBadge).toHaveAttribute('title', 'Planned late!');
+    await expectQuickTooltip(page, lateBadge, 'Planned late!');
     await expect(lateBadge).toHaveClass(/overdue/);
   });
 

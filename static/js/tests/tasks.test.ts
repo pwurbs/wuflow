@@ -268,13 +268,13 @@ describe('Tasks Component', () => {
     it('marks an overdue open task', () => {
       const { display, deadlineContainer } = renderTask({ deadline: '2000-01-01', done: false });
       expect(display.classList.contains('overdue')).toBe(true);
-      expect(deadlineContainer.title).toBe('Overdue!');
+      expect(deadlineContainer.dataset.tooltip).toBe('Overdue!');
     });
 
     it('does not mark a done task', () => {
       const { display, deadlineContainer } = renderTask({ deadline: '2000-01-01', done: true });
       expect(display.classList.contains('overdue')).toBe(false);
-      expect(deadlineContainer.title).toBe('Set Deadline');
+      expect(deadlineContainer.dataset.tooltip).toBe('Set Deadline');
     });
 
     it('removes the mark when the task is checked and sets it again when it is reopened', async () => {
@@ -282,11 +282,11 @@ describe('Tasks Component', () => {
 
       await toggle();
       expect(display.classList.contains('overdue')).toBe(false);
-      expect(deadlineContainer.title).toBe('Set Deadline');
+      expect(deadlineContainer.dataset.tooltip).toBe('Set Deadline');
 
       await toggle();
       expect(display.classList.contains('overdue')).toBe(true);
-      expect(deadlineContainer.title).toBe('Overdue!');
+      expect(deadlineContainer.dataset.tooltip).toBe('Overdue!');
     });
 
     it('keeps the mark when checking the task fails', async () => {

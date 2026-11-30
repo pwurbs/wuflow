@@ -276,9 +276,7 @@ function setupProjectDropdown(issue: Issue | null) {
     fetchProjects().then(applyProjects).catch(err => showLoadFailure('Projects', err));
   }
 
-  const restricted = !!issue && !userCan(state.currentUser, ACTION_MOVE_ISSUE);
-  projectTrigger.disabled = restricted || issue?.status === STATUS_ARCHIVE;
-  projectTrigger.title = restricted ? 'Insufficient permissions to move this issue' : '';
+  projectTrigger.disabled = (!!issue && !userCan(state.currentUser, ACTION_MOVE_ISSUE)) || issue?.status === STATUS_ARCHIVE;
 }
 
 function renderModalDropdowns(issue: Issue | null) {
