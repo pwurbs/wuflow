@@ -1,6 +1,7 @@
 import { test, expect, type Page } from './fixtures';
 import {
   navigateTo,
+  expectQuickTooltip,
   createIssue,
   createProjectViaAPI,
   deleteProjectViaAPI,
@@ -28,6 +29,10 @@ test.describe('Project Management', () => {
     const defaultRow = page.locator('#projects-list .settings-entry:has-text("default")');
     await expect(defaultRow).toBeVisible();
     await expect(defaultRow.locator('.settings-entry-badge')).toContainText('default');
+  });
+
+  test('a project row shows what a click does in a quick tooltip', async ({ page }) => {
+    await expectQuickTooltip(page, page.locator('#projects-list .settings-entry:has-text("default")'), 'Edit Project');
   });
 
   test('Create a new project', async ({ page }) => {

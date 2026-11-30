@@ -294,6 +294,13 @@ describe('releases', () => {
       expect(document.querySelector('.release-stats-nav-icon')).not.toBeNull();
     });
 
+    it('gives the "view on board" nav icon and an editable release card their quick tooltips', async () => {
+      state.releases = [makeRelease({ id: 1, name: 'v1.0', status: 'open', description: '' })];
+      await renderReleasesView();
+      expect(bySelector(document, '.release-stats-nav-icon').dataset.tooltip).toBe('View on board');
+      expect(bySelector(document, '.release-card-left--clickable').dataset.tooltip).toBe('View Details');
+    });
+
     it('filters releases by owner "me"', async () => {
       state.filter.releaseOwnerFilter = 'me';
       state.releases = [

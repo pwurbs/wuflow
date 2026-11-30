@@ -92,7 +92,7 @@ In the bottom right corner there is information when and by whom the issue was c
 
 The Issue details view is closed by clicking the DONE button at the bottom of the view. If the description, a comment or the new-task field holds unsaved text, you are asked whether to save it before the view closes. All other fields are saved automatically.
 
-To refer to another issue in the description or a comment, write its number with a hash, e.g. `#123`. It shows as a link that opens the issue in a new tab. A pasted link to an issue, e.g. from **Copy issue link**, shows as `#123` too, but only in the view: in the editor it stays the full link.
+To refer to another issue in the description or a comment, write its number with a hash, e.g. `#123`, or paste it via **Copy issue ID** in the context menu of its card. It shows as a link that opens the issue in a new tab, and pointing at it shows the issue's title. A pasted link to an issue, e.g. from **Copy issue link**, shows as `#123` too, but only in the view: in the editor it stays the full link.
 
 `#123` stays plain text inside code, inside the text of a link, and directly after a letter, a digit or `/`. To write it without a link, put a backslash in front: `\#123`.
 

@@ -22,6 +22,7 @@
 @import "./components/activity.css";
 @import "./components/toasts.css";
 @import "./components/badges.css";
+@import "./components/tooltips.css";
 
 /* Pages */
 @import "./pages/backlog-archive.css";

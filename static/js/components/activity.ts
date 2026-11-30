@@ -1,6 +1,7 @@
 import { fetchHistory, fetchComments, createComment, updateComment, deleteComment } from '../api.ts';
 import { byId, escapeHtml, formatDateTime, getUserInitials, showNotification, loadFailureMessage, showLoadFailure, showConfirm, initCharCounter, continueListOnEnter, guardSubmit, confirmDiscard, setAriaDisabled, errorMessage } from '../utils.ts';
 import { renderMarkdown } from '../markdown.ts';
+import { bindIssueLinkTitles } from './issue-link-titles.ts';
 import { getStatusLabel } from '../status-config.ts';
 import type { StatusNames } from '../status-config.ts';
 import { userCan, isCommentModerator, ACTION_CREATE_COMMENT, ACTION_UPDATE_COMMENT, ACTION_DELETE_COMMENT } from '../permissions.ts';
@@ -106,6 +107,7 @@ export function setupActivity() {
     ev.preventDefault();
     globalThis.open(anchor.href, '_blank', 'noopener,noreferrer');
   });
+  bindIssueLinkTitles(e.commentList);
   // ✓ and Ctrl/Cmd+Enter share the in-flight submit instead of posting the same
   // comment twice while the first request is still running.
   const submitNewCommentOnce = guardSubmit(submitNewComment, { field: e.editor });

@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page } from './fixtures';
-import { createRelease, triggerRelease, navigateTo, waitForToast, openIssueByTitle, createIssueViaAPI } from './helpers/test-utils';
+import { createRelease, triggerRelease, navigateTo, waitForToast, openIssueByTitle, createIssueViaAPI, expectQuickTooltip } from './helpers/test-utils';
 
 // ─── Release Lifecycle ────────────────────────────────────────────────────────
 
@@ -15,6 +15,14 @@ test.describe('Release Lifecycle', () => {
     await createRelease(page, { name });
     await waitForToast(page, 'Release created');
     await expect(page.locator(`.release-row:has-text("${name}")`)).toBeVisible();
+  });
+
+  test('the release card and its board link show what a click does in a quick tooltip', async ({ page }) => {
+    const name = `Tip_${Date.now().toString().slice(-6)}`;
+    await createRelease(page, { name });
+    const row = page.locator(`.release-row:has-text("${name}")`);
+    await expectQuickTooltip(page, row.locator('.release-card-left'), 'View Details');
+    await expectQuickTooltip(page, row.locator('.release-stats-nav-icon'), 'View on board');
   });
 
   test('edit a release', async ({ page }) => {

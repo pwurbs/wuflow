@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createIssue, createIssueViaAPI, createRelease, navigateTo, openIssueByTitle, selectPriority, selectStatus, waitForIssueSave, waitForToast, isoDateFromToday } from './helpers/test-utils';
+import { createIssue, createIssueViaAPI, createRelease, expectQuickTooltip, navigateTo, openIssueByTitle, selectPriority, selectStatus, waitForIssueSave, waitForToast, isoDateFromToday } from './helpers/test-utils';
 
 const DEFAULT_PROJECT_ID = 1;
 
@@ -80,6 +80,8 @@ test.describe('Issue Edit Operations', () => {
     const reference = page.locator('#description-preview a');
     await expect(reference).toHaveText(`#${targetId}`);
     await expect(reference).toHaveAttribute('href', `/issues/${targetId}`);
+    // In the first line of the description, where a tooltip inside the scrolling area was clipped.
+    await expectQuickTooltip(page, reference, targetTitle);
 
     const opened = page.context().waitForEvent('page');
     await reference.click();

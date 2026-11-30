@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createIssue, createIssueViaAPI, openIssueByTitle, waitForToast, navigateTo } from './helpers/test-utils';
+import { createIssue, createIssueViaAPI, expectQuickTooltip, openIssueByTitle, waitForToast, navigateTo } from './helpers/test-utils';
 
 const DEFAULT_PROJECT_ID = 1;
 
@@ -187,6 +187,21 @@ test.describe('Issue Activity (History + Comments)', () => {
     await comment.hover();
     await comment.locator('.comment-edit-btn').click();
     await expect(comment.locator('.comment-edit-input')).toHaveValue(typed);
+  });
+
+  test('hovering #id in a comment shows the title of the issue, or that it does not exist', async ({ page }) => {
+    const targetTitle = 'Comment Tooltip Target';
+    const id = await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, targetTitle, { status: 'Todo' });
+    await createIssue(page, { title: 'Comment Tooltip Source', status: 'Todo' });
+    await openIssueByTitle(page, 'Comment Tooltip Source');
+
+    await page.fill('#new-comment-body', `See #${id} and #999999999`);
+    await page.click('#add-comment-btn');
+    await waitForToast(page, 'Comment added');
+
+    const references = page.locator('.comment-item').first().locator('.comment-body a');
+    await expectQuickTooltip(page, references.nth(0), targetTitle);
+    await expectQuickTooltip(page, references.nth(1), 'Issue not found');
   });
 
   test('delete a comment', async ({ page }) => {

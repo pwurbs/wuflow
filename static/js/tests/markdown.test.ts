@@ -242,6 +242,20 @@ describe('issue references', () => {
     });
   });
 
+  describe('issueIdOfUrl', () => {
+    it.each([
+      ['an issue URL of this instance', (o: string) => `${o}/issues/12`, 12],
+      ['with a query', (o: string) => `${o}/issues/12?tab=history`, null],
+      ['with a fragment', (o: string) => `${o}/issues/12#c3`, null],
+      ['another origin', () => 'https://example.com/issues/12', null],
+      ['another app path', (o: string) => `${o}/projects/1/board`, null],
+      ['a relative path', () => '/issues/12', null],
+      ['a malformed URL', () => 'http://', null],
+    ])('%s', (_case, build, expected) => {
+      expect(real.issueIdOfUrl(build(location.origin))).toBe(expected);
+    });
+  });
+
   describe('other URLs stay as they are', () => {
     it.each([
       ['a link with its own text', (o: string) => [`[the bug](${o}/issues/12)`, 'the bug']],

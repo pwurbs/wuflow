@@ -11,6 +11,7 @@ import { setupReleasesView, renderReleasesView, renderReleaseOwnerOptions } from
 import { setupModal, openModal, closeFromHistory, hasUnsavedText, isIssueModalOpen } from './components/modal.ts';
 import { setupMyWorkView, loadMyIssues, renderMyWork, mergeMyIssue } from './components/my-work.ts';
 import { setupSession } from './session.ts';
+import { setupTooltips } from './components/tooltip.ts';
 import { loadIssues, VIEW_ISSUE_LISTS } from './issue-lists.ts';
 import type { Issue, Project, User } from './models.ts';
 import { viewForIssueStatus } from './status-config.ts';
@@ -68,6 +69,7 @@ async function init() {
     }
 
     setupEventListeners();
+    setupTooltips();
     initToolbarFilters(rerenderActiveView);
     initProjectSelector(onProjectChange);
     setupBoardView(refreshApp, openModal, rerenderActiveView);

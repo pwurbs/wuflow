@@ -47,17 +47,21 @@ const issueReference: TokenizerAndRendererExtension = {
   },
 };
 
-// The issue ID of a link to an issue of this instance whose text is its URL, else null.
-function ownIssueLinkId(token: Tokens.Link): number | null {
-  if (token.text !== token.href) return null;
+// The issue ID of an absolute URL of an issue of this instance, without query or fragment, else null.
+export function issueIdOfUrl(href: string): number | null {
   let url: URL;
   try {
-    url = new URL(token.href);
+    url = new URL(href);
   } catch {
     return null; // a relative or malformed href is not an issue URL of this instance
   }
   if (url.origin !== location.origin || url.search !== '' || url.hash !== '') return null;
   return issueIdOfPath(url.pathname);
+}
+
+// The issue ID of a link to an issue of this instance whose text is its URL, else null.
+function ownIssueLinkId(token: Tokens.Link): number | null {
+  return token.text === token.href ? issueIdOfUrl(token.href) : null;
 }
 
 // marked's Token union includes extension tokens with any `type`, so comparing `type` alone does

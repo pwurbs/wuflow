@@ -16,6 +16,7 @@ import { setupEditorToolbar, exitMdPreview } from './editor-toolbar.ts';
 import { setupIssueDropdowns, renderStatusOptions, renderPriorityOptions, renderLabelOptions, renderReleaseOptions, renderProjectOptions, renderAssigneeOptions, cachedProjectOptions, fetchProjectOptions, resetProjectDropdowns } from './issue-dropdowns.ts';
 import type { ProjectOptions } from './issue-dropdowns.ts';
 import { getPlannedDatesFromDOM, renderPlannedDateChips } from './planned-dates.ts';
+import { bindIssueLinkTitles } from './issue-link-titles.ts';
 import { setupActivity, loadActivity, refreshHistory, getOpenCommentDraft, closeCommentEditors, setActivityStatusNames } from './activity.ts';
 import { getDragAfterTaskElement, getDraggedTask } from '../drag.ts';
 
@@ -903,6 +904,7 @@ function setupInlineEditing() {
 
   // Description — click on preview to enter edit mode
   const descPreview = byId('description-preview');
+  bindIssueLinkTitles(descPreview);
 
   descPreview.addEventListener('click', (e) => {
     const anchor = e.target instanceof Element ? e.target.closest('a') : null;

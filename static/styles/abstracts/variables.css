@@ -73,6 +73,13 @@
   --space-3: 12px;
   --space-4: 16px;
 
+  /* Quick tooltips (components/tooltips.css): distance to their element, inner space, widest
+     line before the text wraps, and the delay before they appear. */
+  --tooltip-gap: 6px;
+  --tooltip-padding: 3px var(--space-2);
+  --tooltip-max-width: 280px;
+  --tooltip-delay: 0.15s;
+
   /* Board columns, shared with the My Work grid so its cards are as wide as on the board */
   --board-column-width: 330px;
   --board-column-min-width: 200px;

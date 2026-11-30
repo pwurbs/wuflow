@@ -1,4 +1,4 @@
-import { Page, Response, expect } from '@playwright/test';
+import { Locator, Page, Response, expect } from '@playwright/test';
 
 /**
  * Helper functions for wuFlow Playwright tests
@@ -136,6 +136,28 @@ export async function waitForToast(page: Page, expectedText?: string): Promise<v
   if (expectedText) {
     await expect(toast).toContainText(expectedText);
   }
+}
+
+/**
+ * Hovers target and checks the quick tooltip (data-tooltip): it shows text, lies fully inside
+ * the window and does not cover target.
+ */
+export async function expectQuickTooltip(page: Page, target: Locator, text: string): Promise<void> {
+  await target.hover();
+  const tooltip = page.locator('#quick-tooltip');
+  await expect(tooltip).toBeVisible();
+  await expect(tooltip).toHaveText(text);
+  await expect(tooltip).toHaveCSS('opacity', '1');
+  const tip = await tooltip.boundingBox();
+  const box = await target.boundingBox();
+  const viewport = page.viewportSize();
+  expect(tip && box && viewport).toBeTruthy();
+  if (!tip || !box || !viewport) return;
+  expect(tip.x).toBeGreaterThanOrEqual(0);
+  expect(tip.y).toBeGreaterThanOrEqual(0);
+  expect(tip.x + tip.width).toBeLessThanOrEqual(viewport.width);
+  expect(tip.y + tip.height).toBeLessThanOrEqual(viewport.height);
+  expect(tip.y + tip.height <= box.y || tip.y >= box.y + box.height).toBe(true);
 }
 
 /**

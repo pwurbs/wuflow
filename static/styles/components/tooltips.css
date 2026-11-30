@@ -1,0 +1,27 @@
+/* Quick tooltip (docs/frontend.md "Style Structure"): one element on the body that
+   components/tooltip.ts places at the element under the mouse, so no scrolling area clips it. */
+.quick-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: var(--tooltip-max-width);
+  overflow-wrap: break-word;
+  background-color: var(--card-bg);
+  color: var(--text-color);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-float);
+  padding: var(--tooltip-padding);
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.1s ease, visibility 0.1s;
+  transition-delay: var(--tooltip-delay);
+  /* Above dialogs and the context menu of cards, below toasts */
+  z-index: 1600;
+}
+
+.quick-tooltip--visible {
+  visibility: visible;
+  opacity: 1;
+}

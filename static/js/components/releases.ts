@@ -193,6 +193,7 @@ function appendReleaseRow(rel: Release, isOpenSection: boolean, list: Element) {
   const row = buildReleaseRow(rel, isOpenSection);
   if (userCan(state.currentUser, ACTION_UPDATE_RELEASE)) {
     bySelector(row, '.release-card-left').classList.add('release-card-left--clickable');
+    bySelector(row, '.release-card-left').dataset.tooltip = 'View Details';
     bySelector(row, '.release-card-left').addEventListener('click', () => openReleaseModal(rel));
   }
   row.querySelector('.release-trigger-btn')?.addEventListener('click', () => handleTriggerReleaseDialog(rel));
@@ -417,7 +418,7 @@ function buildReleaseRow(rel: Release, isOpen: boolean) {
   // Closed releases' issues are mostly archived and won't show on the board, so the
   // board-navigation link would just be confusing there.
   const navIconHtml = isOpen
-    ? `<span class="release-stats-nav-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="6" height="18" rx="1"/><circle cx="5" cy="7" r="0.7" fill="currentColor"/><circle cx="5" cy="11" r="0.7" fill="currentColor"/><rect x="9" y="3" width="6" height="18" rx="1"/><circle cx="12" cy="7" r="0.7" fill="currentColor"/><rect x="16" y="3" width="6" height="18" rx="1"/><circle cx="19" cy="7" r="0.7" fill="currentColor"/><circle cx="19" cy="11" r="0.7" fill="currentColor"/><circle cx="19" cy="15" r="0.7" fill="currentColor"/></svg></span>`
+    ? `<span class="release-stats-nav-icon" data-tooltip="View on board"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="6" height="18" rx="1"/><circle cx="5" cy="7" r="0.7" fill="currentColor"/><circle cx="5" cy="11" r="0.7" fill="currentColor"/><rect x="9" y="3" width="6" height="18" rx="1"/><circle cx="12" cy="7" r="0.7" fill="currentColor"/><rect x="16" y="3" width="6" height="18" rx="1"/><circle cx="19" cy="7" r="0.7" fill="currentColor"/><circle cx="19" cy="11" r="0.7" fill="currentColor"/><circle cx="19" cy="15" r="0.7" fill="currentColor"/></svg></span>`
     : '';
   const descHtml = `<span class="release-card-desc">${escapeHtml(rel.description)}</span>`;
   const datesHtml = buildReleaseDateRange(rel);

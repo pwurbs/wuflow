@@ -157,6 +157,11 @@ h1 {
   font-weight: var(--fw-medium);
 }
 
+/* Quick tooltips (components/tooltips.css) */
+.quick-tooltip {
+  font-size: var(--fs-xs);
+}
+
 /* Code / monospace */
 code,
 kbd,
