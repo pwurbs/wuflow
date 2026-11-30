@@ -8,6 +8,8 @@ import { byId } from '../utils.ts';
 import { createCardElement } from './card.ts';
 import { buildPlanningList, countPlanningEntries } from './planning.ts';
 import { buildLanes, categoryOf, MY_WORK_CATEGORIES } from '../my-work-order.ts';
+import { handlePlainClicks } from '../router.ts';
+import { routePath, type Route } from '../routes.ts';
 import type { MyWorkCategory, MyWorkLane } from '../my-work-order.ts';
 import type { Issue, MyIssue } from '../models.ts';
 import type { OpenModal } from '../list-utils.ts';
@@ -22,9 +24,12 @@ const CATEGORY_TITLES: Record<MyWorkCategory, string> = {
 // null: never loaded.
 let myIssues: MyIssue[] | null = null;
 let openModalCallback: OpenModal | undefined;
+type OpenRoute = (route: Route) => void;
+let openRouteCallback: OpenRoute | undefined;
 
-export function setupMyWorkView(openModal: OpenModal) {
+export function setupMyWorkView(openModal: OpenModal, openRoute: OpenRoute) {
   openModalCallback = openModal;
+  openRouteCallback = openRoute;
 }
 
 export async function loadMyIssues() {
@@ -58,15 +63,19 @@ function createCategoryHeader(category: MyWorkCategory, count: string) {
 // Folder (Lucide), static markup.
 const FOLDER_ICON = '<svg class="my-work-lane-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"></path></svg>';
 
-// Project name of a lane: a pill on the line above the lane, in its Not Started cell.
-function createLanePill(projectName: string) {
-  const pill = document.createElement('span');
+// Project name of a lane: a pill on the line above the lane, in its Not Started cell. It links to
+// the project's board.
+function createLanePill(lane: MyWorkLane) {
+  const route: Route = { view: 'board', projectId: lane.projectId };
+  const pill = document.createElement('a');
   pill.className = 'my-work-lane-pill';
-  pill.title = projectName;
+  pill.href = routePath(route);
+  pill.dataset.tooltip = 'Open board';
+  handlePlainClicks(pill, () => openRouteCallback?.(route));
   pill.innerHTML = FOLDER_ICON;
   const name = document.createElement('span');
   name.className = 'my-work-lane-name';
-  name.textContent = projectName;
+  name.textContent = lane.projectName;
   pill.appendChild(name);
   return pill;
 }
@@ -98,7 +107,7 @@ function createMyWorkCard(issue: MyIssue, category: MyWorkCategory) {
 function createLaneCells(lane: MyWorkLane) {
   return MY_WORK_CATEGORIES.map(category => {
     const cell = createCell(category);
-    if (category === 'notStarted') cell.appendChild(createLanePill(lane.projectName));
+    if (category === 'notStarted') cell.appendChild(createLanePill(lane));
     lane.cells[category].forEach(issue => cell.appendChild(createMyWorkCard(issue, category)));
     return cell;
   });

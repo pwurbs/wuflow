@@ -98,6 +98,14 @@
   transform: translateY(-50%);
   z-index: 1;
   color: var(--accent-blue);
+  /* A link to the project's board */
+  text-decoration: none;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.my-work-lane-pill:hover {
+  color: var(--accent-blue-hover);
+  border-color: var(--accent-blue);
 }
 
 /* The first pill sits on the lower edge of the sticky head, so it must be drawn over the head */

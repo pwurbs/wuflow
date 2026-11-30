@@ -51,6 +51,12 @@ const navLinks: { link: HTMLAnchorElement; route: () => Route }[] = [];
 export function bindNavLink(link: HTMLAnchorElement, route: () => Route, onNavigate: () => void) {
   navLinks.push({ link, route });
   link.setAttribute('href', routePath(route()));
+  handlePlainClicks(link, onNavigate);
+}
+
+// A plain left click on link calls onNavigate instead of loading the page. For links whose target
+// does not change with the project, so bindNavLink need not keep track of them.
+export function handlePlainClicks(link: HTMLAnchorElement, onNavigate: () => void) {
   link.addEventListener('click', (e) => {
     if (!isPlainLeftClick(e)) return;
     e.preventDefault();

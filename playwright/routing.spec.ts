@@ -88,6 +88,28 @@ test.describe('Routing', () => {
     await expectView(page, 'releases');
   });
 
+  test("a project name in My Work opens the project's board, and Back returns to My Work", async ({ page }) => {
+    const name = `route_${crypto.randomBytes(4).toString('hex')}`;
+    const projectId = await createProjectViaAPI(page.request, name);
+    const me = await (await page.request.get('/api/auth/me')).json();
+    await createIssueViaAPI(page.request, projectId, `Mine in ${name}`, { status: 'Todo', assignee_id: me.id });
+    await page.reload();
+    await expect(page.locator('#project-selector-text')).not.toHaveText(name);
+
+    await navigateTo(page, 'my-work');
+    const pill = page.locator('a.my-work-lane-pill', { hasText: name });
+    await expect(pill).toHaveAttribute('href', `/projects/${projectId}/board`);
+    await pill.click();
+    await expectView(page, 'board');
+    await expect(page).toHaveURL(`/projects/${projectId}/board`);
+    await expect(page.locator('#project-selector-text')).toHaveText(name);
+    await expect(page.locator('.column[data-status="Todo"] .card', { hasText: `Mine in ${name}` })).toBeVisible();
+
+    await page.goBack();
+    await expectView(page, 'my-work');
+    await expect(page).toHaveURL('/my-work');
+  });
+
   test('Ctrl/Cmd-click on a nav link opens the view in a new tab', async ({ page, context }) => {
     const [newPage] = await Promise.all([
       context.waitForEvent('page'),

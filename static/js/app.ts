@@ -76,7 +76,7 @@ async function init() {
     setupBacklogView(refreshApp, openModal, rerenderActiveView);
     setupArchiveView(refreshApp, openModal, rerenderActiveView);
     setupPlanningPanel(refreshApp, openModal, rerenderActiveView);
-    setupMyWorkView(openModal);
+    setupMyWorkView(openModal, openRoute);
     setupSystemSettingsView();
     setupProjectSettingsView();
     setupReleasesView();
@@ -554,6 +554,18 @@ function applyHistoryEntry(route: Route | null) {
         void openIssueOfHistory(route);
         return;
     }
+    showRoute(route);
+}
+
+// A link in a view to another view or project (My Work's project names): a new entry, then the
+// same as Back or Forward to it.
+function openRoute(route: Route) {
+    pushEntry(routePath(route));
+    showRoute(route);
+}
+
+// Shows the view and project of a route (not an issue), with the message if it falls back.
+function showRoute(route: Route | null) {
     const target = targetOf(route);
     const projectChanged = selectProjectOfUrl(target.projectId);
     if (target.problem) showNotification(target.problem, 'error');

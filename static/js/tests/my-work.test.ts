@@ -40,6 +40,7 @@ const cardTitles = (el: HTMLElement) => [...el.querySelectorAll('.board-card-tit
 
 describe('My Work view', () => {
   const openModal = vi.fn();
+  const openRoute = vi.fn();
 
   beforeEach(async () => {
     vi.useFakeTimers();
@@ -50,7 +51,7 @@ describe('My Work view', () => {
       <span id="my-work-planning-count"></span>
     `;
     vi.clearAllMocks();
-    setupMyWorkView(openModal);
+    setupMyWorkView(openModal, openRoute);
     vi.mocked(api.fetchMyIssues).mockResolvedValue(structuredClone(ISSUES));
     await loadMyIssues();
     renderMyWork();
@@ -69,11 +70,31 @@ describe('My Work view', () => {
   it('names each project lane in a pill in its Not Started cell, the most open cards first', () => {
     const pills = [...document.querySelectorAll<HTMLElement>('#my-work-grid .my-work-lane-pill')];
     expect(pills.map(p => p.textContent)).toEqual(['Beta', 'Alpha']);
-    expect(pills.map(p => p.title)).toEqual(['Beta', 'Alpha']);
+    expect(pills.map(p => p.dataset.tooltip)).toEqual(['Open board', 'Open board']);
     expect(pills.map(p => p.closest<HTMLElement>('.my-work-cell')?.dataset.category)).toEqual(['notStarted', 'notStarted']);
     expect(pills[0].querySelector('svg.my-work-lane-icon')).not.toBeNull();
     // No count per lane: the category headers have them.
     expect(pills[0].querySelector('.count')).toBeNull();
+  });
+
+  it("links each project name to the project's board", () => {
+    const pills = [...document.querySelectorAll<HTMLAnchorElement>('#my-work-grid a.my-work-lane-pill')];
+    expect(pills.map(p => p.getAttribute('href'))).toEqual(['/projects/2/board', '/projects/1/board']);
+
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+    pills[0].dispatchEvent(event);
+    expect(openRoute).toHaveBeenCalledExactlyOnceWith({ view: 'board', projectId: 2 });
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('leaves a Ctrl/Cmd click on a project name to the browser (new tab)', () => {
+    const pill = bySelector(document, '#my-work-grid a.my-work-lane-pill', HTMLAnchorElement);
+    // Stopped before jsdom's default action, which cannot load another document.
+    pill.addEventListener('click', e => e.preventDefault());
+    for (const modifiers of [{ ctrlKey: true }, { metaKey: true }]) {
+      pill.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...modifiers }));
+    }
+    expect(openRoute).not.toHaveBeenCalled();
   });
 
   it('draws a separator line only between two lanes', () => {
