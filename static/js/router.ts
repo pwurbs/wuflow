@@ -31,9 +31,9 @@ export function closeAction(entry: EntryState | null, viewPath: string): 'back' 
   return entry?.issue ? 'back' : { replace: viewPath };
 }
 
-// Back and Forward: handler gets the route of the URL (null if it is none) and the entry's state.
-export function onHistoryChange(handler: (route: Route | null, entry: EntryState | null) => void) {
-  globalThis.addEventListener('popstate', () => handler(parseRoute(location.pathname), entryState()));
+// Back and Forward: handler gets the route of the URL (null if it is none).
+export function onHistoryChange(handler: (route: Route | null) => void) {
+  globalThis.addEventListener('popstate', () => handler(parseRoute(location.pathname)));
 }
 
 type ClickModifiers = Pick<MouseEvent, 'button' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'defaultPrevented'>;

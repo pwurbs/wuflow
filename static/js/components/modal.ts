@@ -162,7 +162,8 @@ function setupScrollCue() {
   update();
 }
 
-export function openModal(issue: Issue | null = null) {
+// etag: the ETag of issue, if it comes straight from GET /issues/{id}. It then needs no revalidation.
+export function openModal(issue: Issue | null = null, etag: string | null = null) {
   const modal = byId('issue-modal');
   modal.classList.remove('hidden');
   // The modal element is reused: start every issue at the top, not where the last one was left
@@ -178,7 +179,7 @@ export function openModal(issue: Issue | null = null) {
 
   if (issue) {
     // Render immediately from the caller's copy (list endpoints return the same shape as
-    // GET /issues/{id}), then revalidate in the background to obtain the ETag and pick up
+    // GET /issues/{id}). Without an ETag, revalidate in the background to obtain it and pick up
     // changes made elsewhere. Saves wait for the revalidation via etagForSave().
     // Cloned so in-modal edits never mutate the caller's list entry directly
     // (rerenderAfterIssueChange merges them back explicitly).
@@ -186,7 +187,8 @@ export function openModal(issue: Issue | null = null) {
     setCurrentIssue(current);
     renderModalDropdowns(current);
     setupEditModal(current);
-    issueLoad = revalidateInBackground(current, seq);
+    currentEtag = etag;
+    issueLoad = etag === null ? revalidateInBackground(current, seq) : null;
     routing?.onShow(current);
   } else {
     issueLoad = null;

@@ -124,9 +124,9 @@ export function userCan(user: { role?: Role | null } | null, action: Action): bo
 
 /**
  * Returns true if the user may open the view: the nav hides the views it denies, and their URL
- * falls back to the Board. projectId is the project the view would show, for per-project roles.
+ * falls back to the Board.
  */
-export function canOpenView(user: { role?: Role | null } | null, view: View, _projectId: number | null): boolean {
+export function canOpenView(user: { role?: Role | null } | null, view: View): boolean {
     switch (view) {
         case 'project-settings': return userCan(user, ACTION_UPDATE_STATUS_CONFIG);
         case 'system-settings': return user?.role === ROLE_SYSADMIN;

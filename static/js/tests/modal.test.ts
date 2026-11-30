@@ -1724,6 +1724,15 @@ describe('Modal Component', () => {
       expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({ priority: 'High' }), '"fresh-etag"');
     });
 
+    it('does not fetch an issue opened with its ETag again, and saves with that ETag', async () => {
+      openModal(baseIssue(), '"known-etag"');
+      changePriority('High');
+      await flush();
+
+      expect(api.fetchIssueById).not.toHaveBeenCalled();
+      expect(api.updateIssue).toHaveBeenCalledWith(expect.objectContaining({ priority: 'High' }), '"known-etag"');
+    });
+
     it('re-renders with the server copy when it is newer and the user is not editing', async () => {
       const issue = baseIssue();
       vi.mocked(api.fetchIssueById).mockResolvedValue({

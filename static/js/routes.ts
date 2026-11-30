@@ -24,11 +24,17 @@ const SEGMENTS = {
   'project-settings': 'settings',
 } as const satisfies Record<ProjectView, string>;
 
-// IDs have at most 15 digits, so every one of them is a safe integer.
+// IDs have no leading zero and at most 15 digits, so every one of them is a safe integer.
 // \d is ASCII only here (no u flag), as in Go. The view segment must also be one of SEGMENTS.
-const APP_PATH = /^\/(?:issues\/([1-9]\d{0,14})|projects\/([1-9]\d{0,14})\/([a-z]+))?$/;
+const ID = String.raw`[1-9]\d{0,14}`;
+const APP_PATH = new RegExp(`^/(?:issues/(${ID})|projects/(${ID})/([a-z]+))?$`);
+const ISSUE_ID = new RegExp(`^${ID}$`);
 
 const GLOBAL_VIEWS: readonly GlobalView[] = ['my-work', 'system-settings'];
+
+export function isGlobalView(view: View): view is GlobalView {
+  return GLOBAL_VIEWS.some(global => global === view);
+}
 
 const PROJECT_VIEWS: readonly ProjectView[] = ['board', 'backlog', 'archive', 'releases', 'project-settings'];
 
@@ -57,6 +63,21 @@ export function routePath(route: Route): string {
     case 'issue': return `/issues/${route.issueId}`;
     default: return `/projects/${route.projectId}/${SEGMENTS[route.view]}`;
   }
+}
+
+export function issuePath(issueId: number): string {
+  return routePath({ view: 'issue', issueId });
+}
+
+// The issue ID of an issue path, else null.
+export function issueIdOfPath(pathname: string): number | null {
+  const route = parseRoute(pathname);
+  return route?.view === 'issue' ? route.issueId : null;
+}
+
+// The issue ID written as digits, if it has the format of an ID in a URL, else null.
+export function parseIssueId(digits: string): number | null {
+  return ISSUE_ID.test(digits) ? Number(digits) : null;
 }
 
 export function isAppPath(pathname: string): boolean {

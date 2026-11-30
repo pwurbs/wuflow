@@ -1,6 +1,6 @@
 import { marked, type TokenizerAndRendererExtension, type Token, type Tokens } from 'marked';
 import DOMPurify from 'dompurify';
-import { parseRoute, routePath } from './routes.ts';
+import { issueIdOfPath, issuePath, parseIssueId } from './routes.ts';
 
 // marked's own header is a plain comment that the minifier drops; this legal
 // comment (/*!) keeps its copyright notice in the bundle. DOMPurify's header is
@@ -12,16 +12,11 @@ import { parseRoute, routePath } from './routes.ts';
 marked.use({ gfm: true, breaks: true });
 
 // Issue references (docs/markdown-security.md): only the rendering changes, the stored text stays
-// as typed. The ID format (no leading zero, at most 15 digits) is the one of parseRoute.
+// as typed. The ID format is the one of URLs (parseIssueId).
 const WORD_CHAR = /[\p{L}\p{N}_]/u;
 // Characters before "#" that make it part of something else: a word, an HTML entity (&#39;), a path.
 const NO_REFERENCE_AFTER = /[\p{L}\p{N}_&/]/u;
 const REFERENCE = /^#(\d+)/;
-
-function issueIdOfPath(pathname: string): number | null {
-  const route = parseRoute(pathname);
-  return route?.view === 'issue' ? route.issueId : null;
-}
 
 // "#123" becomes a link to issue 123, whether or not it exists. Code is not lexed inline, so it
 // needs no rule here, and inLink covers the text of Markdown links and of raw <a> tags.
@@ -38,12 +33,12 @@ const issueReference: TokenizerAndRendererExtension = {
     if (before !== undefined && NO_REFERENCE_AFTER.test(before)) return undefined;
     const match = REFERENCE.exec(src);
     if (!match || WORD_CHAR.test(src.charAt(match[0].length))) return undefined;
-    if (issueIdOfPath(`/issues/${match[1]}`) === null) return undefined;
+    if (parseIssueId(match[1]) === null) return undefined;
     return { type: 'issueReference', raw: match[0] };
   },
   renderer(token) {
     const issueId = Number(token.raw.slice(1));
-    return `<a href="${routePath({ view: 'issue', issueId })}">#${issueId}</a>`;
+    return `<a href="${issuePath(issueId)}">#${issueId}</a>`;
   },
 };
 

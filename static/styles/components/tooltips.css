@@ -15,7 +15,7 @@
   pointer-events: none;
   visibility: hidden;
   opacity: 0;
-  transition: opacity 0.1s ease, visibility 0.1s;
+  transition: opacity var(--tooltip-fade) ease, visibility var(--tooltip-fade);
   transition-delay: var(--tooltip-delay);
   /* Above dialogs and the context menu of cards, below toasts */
   z-index: 1600;

@@ -1,7 +1,5 @@
 import { test, expect } from './fixtures';
-import { createIssue, createIssueViaAPI, expectQuickTooltip, openIssueByTitle, waitForToast, navigateTo } from './helpers/test-utils';
-
-const DEFAULT_PROJECT_ID = 1;
+import { createIssue, createIssueViaAPI, DEFAULT_PROJECT_ID, expectQuickTooltip, openIssueByTitle, waitForToast, navigateTo } from './helpers/test-utils';
 
 test.describe('Issue Activity (History + Comments)', () => {
   test.beforeEach(async ({ page, login }) => {

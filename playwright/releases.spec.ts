@@ -332,13 +332,7 @@ test.describe('Project-scoped Releases', () => {
     const relName = `ScopedRel_${Date.now().toString().slice(-5)}`;
     await createRelease(page, { name: relName });
 
-    // Switch to the new project and wait for the releases API to refresh.
-    // The releases endpoint is /api/projects/{id}/releases, not /api/releases.
-    const releasesLoad = page.waitForResponse(
-      r => /\/projects\/\d+\/releases/.test(r.url()) && r.request().method() === 'GET'
-    );
     await switchProject(page, { name: projectName });
-    await releasesLoad;
     // Project B is brand new — it must have zero releases
     await expect(page.locator('.release-row')).toHaveCount(0);
   });

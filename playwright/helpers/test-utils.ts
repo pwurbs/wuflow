@@ -1,4 +1,4 @@
-import { Locator, Page, Response, expect } from '@playwright/test';
+import { Locator, Page, Response, Route, expect } from '@playwright/test';
 
 /**
  * Helper functions for wuFlow Playwright tests
@@ -148,7 +148,7 @@ export async function expectQuickTooltip(page: Page, target: Locator, text: stri
   // only in the next frame, before its animation frame callbacks. hover() alone would scroll and
   // point in one step, so the late scroll event would hide the tooltip again.
   await target.scrollIntoViewIfNeeded();
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+  await waitForRender(page);
   await target.hover();
   const tooltip = page.locator('#quick-tooltip');
   await expect(tooltip).toBeVisible();
@@ -233,6 +233,39 @@ export async function waitForRender(page: Page): Promise<void> {
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
+/** Fills in and submits the login form of the page on screen. */
+export async function submitLogin(page: Page, email: string, password: string): Promise<void> {
+  await page.fill('#login-email', email);
+  await page.fill('#login-password', password);
+  await page.click('#login-btn');
+}
+
+/**
+ * Drags source onto target by dispatching the drag events directly, for cases where dragTo's
+ * mouse movement does not reach the target. The caller says why.
+ */
+export async function dispatchDrop(page: Page, source: Locator, target: Locator): Promise<void> {
+  const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+  await source.dispatchEvent('dragstart', { dataTransfer });
+  await target.dispatchEvent('drop', { dataTransfer });
+  await source.dispatchEvent('dragend', { dataTransfer });
+}
+
+/**
+ * Holds the GET answers for url until the returned function is called, then answers them with
+ * answer. times: how many requests to hold (default: all).
+ */
+export async function holdGet(page: Page, url: RegExp, answer: (route: Route) => Promise<void>, { times }: { times?: number } = {}) {
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(url, async route => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    await held;
+    await answer(route);
+  }, { times });
+  return () => release();
+}
+
 export interface ReleaseData {
   name: string;
   description?: string;
@@ -278,6 +311,9 @@ export async function triggerRelease(page: Page, releaseName: string, archiveDon
 // -----------------------------------------------------------------------------
 
 import type { APIRequestContext } from '@playwright/test';
+
+/** The project every fresh database has. */
+export const DEFAULT_PROJECT_ID = 1;
 
 /** Creates a project via API and returns its id. */
 export async function createProjectViaAPI(request: APIRequestContext, name: string): Promise<number> {
@@ -342,6 +378,12 @@ export async function createReleaseViaAPI(
   expect(res.status()).toBe(201);
   const body = await res.json();
   return body.id;
+}
+
+/** Creates a task of the given issue via API. */
+export async function createTaskViaAPI(request: APIRequestContext, issueId: number, title: string): Promise<void> {
+  const res = await request.post(`/api/issues/${issueId}/tasks`, { data: { title } });
+  expect(res.status()).toBe(201);
 }
 
 /** Creates a label inside the given project via API; returns its id. */

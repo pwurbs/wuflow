@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createIssue, createIssueViaAPI, createRelease, expectQuickTooltip, selectAssignee, openIssueByTitle, navigateTo, isIssueSaveResponse, isoDateFromToday } from './helpers/test-utils';
+import { createIssue, createIssueViaAPI, createRelease, expectQuickTooltip, selectAssignee, openIssueByTitle, navigateTo, isIssueSaveResponse, isoDateFromToday, waitForIssueSave, createTaskViaAPI } from './helpers/test-utils';
 
 test.describe('Board Functionality', () => {
   test.beforeEach(async ({ login }) => {
@@ -9,10 +9,7 @@ test.describe('Board Functionality', () => {
   test('a card explains its late deadline and lists its open tasks in quick tooltips', async ({ page }) => {
     const title = `TipCard_${Date.now()}`;
     const id = await createIssueViaAPI(page.request, 1, title, { status: 'Todo', deadline: '2020-01-01' });
-    for (const task of ['First open task', 'Second open task']) {
-      const res = await page.request.post(`/api/issues/${id}/tasks`, { data: { title: task } });
-      expect(res.status()).toBe(201);
-    }
+    for (const task of ['First open task', 'Second open task']) await createTaskViaAPI(page.request, id, task);
     await page.reload();
 
     const card = page.locator('.board .card', { hasText: title });
@@ -391,13 +388,12 @@ test.describe('Board Functionality', () => {
       // Assign the release
       await page.click('#release-trigger');
       await page.locator(`#release-options .custom-option:has-text("${relName}")`).waitFor({ state: 'visible' });
-      const issueSaved = () => page.waitForResponse(r => r.url().includes('/issues/') && r.request().method() === 'PUT');
-      let saved = issueSaved();
+      let saved = waitForIssueSave(page);
       await page.click(`#release-options .custom-option:has-text("${relName}")`);
       await saved;
 
       // Set deadline after the release date (but < 10 days away to stay out of planning's "10+" bucket)
-      saved = issueSaved();
+      saved = waitForIssueSave(page);
       await page.fill('#deadline', dlDateStr, { force: true });
       await saved;
 

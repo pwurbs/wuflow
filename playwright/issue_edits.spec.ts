@@ -1,7 +1,5 @@
 import { test, expect } from './fixtures';
-import { createIssue, createIssueViaAPI, createRelease, expectQuickTooltip, navigateTo, openIssueByTitle, selectPriority, selectStatus, switchProject, waitForIssueSave, waitForToast, isoDateFromToday } from './helpers/test-utils';
-
-const DEFAULT_PROJECT_ID = 1;
+import { createIssue, createIssueViaAPI, createRelease, DEFAULT_PROJECT_ID, expectQuickTooltip, navigateTo, openIssueByTitle, selectPriority, selectStatus, switchProject, waitForIssueSave, waitForToast, isoDateFromToday } from './helpers/test-utils';
 
 test.describe('Issue Edit Operations', () => {
   test.beforeEach(async ({ page, login }) => {

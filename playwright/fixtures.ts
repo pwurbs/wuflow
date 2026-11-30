@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { killProcessesOnPort, waitForServer } from './helpers/server-utils';
+import { submitLogin } from './helpers/test-utils';
 
 type WorkerFixtures = {
   workerServer: {
@@ -94,9 +95,7 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   login: async ({ page, workerServer }, use) => {
     await use(async () => {
       await page.goto('/login');
-      await page.fill('#login-email', workerServer.adminEmail);
-      await page.fill('#login-password', workerServer.adminPassword);
-      await page.click('#login-btn');
+      await submitLogin(page, workerServer.adminEmail, workerServer.adminPassword);
       await expect(page.locator('#nav-board')).toBeVisible();
     });
   },

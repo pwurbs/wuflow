@@ -2,28 +2,11 @@ import crypto from 'node:crypto';
 import { test, expect } from './fixtures';
 import { createIssue, expectQuickTooltip, navigateTo, switchProject } from './helpers/test-utils';
 
-// Helper: navigate to project settings and ensure the correct project is selected.
-// Waits for the GET /statusconfig response that renderStatusConfigSection triggers after
-// selecting the project, guaranteeing the form is fully re-rendered before returning.
+// Helper: navigate to project settings of the given project. Both steps wait until its form is loaded.
 async function goToProjectSettings(page: Parameters<typeof createIssue>[0], projectName = 'default') {
   await navigateTo(page, 'project-settings');
-  await expect(page.locator('#project-settings-view')).toBeVisible();
-  await page.click('#project-selector-btn');
-  const configLoaded = page.waitForResponse(r =>
-    r.url().includes('/statusconfig') && r.request().method() === 'GET'
-  );
-  await page.click(`#project-selector-options .custom-option:has-text("${projectName}")`);
-  await configLoaded;
+  await switchProject(page, { name: projectName });
   await expect(page.locator('.sc-name-input[name="stage1_name"]')).toBeVisible();
-}
-
-// Helper: navigate to the board and wait for the app to fully reload
-async function goToBoard(page: Parameters<typeof createIssue>[0]) {
-  const issuesLoaded = page.waitForResponse(r =>
-    r.url().includes('/issues/active') && r.request().method() === 'GET'
-  );
-  await navigateTo(page, 'board');
-  await issuesLoaded;
 }
 
 // Helper: save the status config, wait for the PUT to complete, then toast
@@ -53,7 +36,7 @@ test.describe('Board Columns Configuration', () => {
     await saveStatusConfig(page);
 
     // Board should now show "Review" column with Stage1 status key
-    await goToBoard(page);
+    await navigateTo(page, 'board');
     const col = page.locator('.column[data-status="Stage1"]');
     await expect(col).toBeVisible();
     await expect(col.locator('.column-header h2')).toHaveText('Review');
@@ -72,7 +55,7 @@ test.describe('Board Columns Configuration', () => {
     await setColumnName(page, 'stage1_name', 'QÄ-Prüfung');
     await saveStatusConfig(page);
 
-    await goToBoard(page);
+    await navigateTo(page, 'board');
     await expect(page.locator('.column[data-status="Stage1"] .column-header h2')).toHaveText('QÄ-Prüfung');
 
     // Restore
@@ -87,7 +70,7 @@ test.describe('Board Columns Configuration', () => {
     await saveStatusConfig(page);
 
     // Board should now have 5 columns: To-do, Pending, Working, Review, Done
-    await goToBoard(page);
+    await navigateTo(page, 'board');
     await expect(page.locator('.column[data-status="Stage3"]')).toBeVisible();
     await expect(page.locator('.column[data-status="Stage3"] .column-header h2')).toHaveText('Review');
     await expect(page.locator('.column')).toHaveCount(5);
@@ -97,7 +80,7 @@ test.describe('Board Columns Configuration', () => {
     await setColumnName(page, 'stage3_name', '');
     await saveStatusConfig(page);
 
-    await goToBoard(page);
+    await navigateTo(page, 'board');
     await expect(page.locator('.column[data-status="Stage3"]')).toHaveCount(0);
     await expect(page.locator('.column')).toHaveCount(4);
   });
@@ -118,7 +101,7 @@ test.describe('Board Columns Configuration', () => {
     await expect(page.locator('#notification-toast')).toContainText('saved');
 
     // Column no longer visible on board
-    await goToBoard(page);
+    await navigateTo(page, 'board');
     await expect(page.locator('.column[data-status="Stage1"]')).toHaveCount(0);
 
     // The inactive stage counts its hidden issues
@@ -129,7 +112,7 @@ test.describe('Board Columns Configuration', () => {
     await setColumnName(page, 'stage1_name', 'Pending');
     await saveStatusConfig(page);
 
-    await goToBoard(page);
+    await navigateTo(page, 'board');
     await expect(page.locator('.column[data-status="Stage1"] .board-card:has-text("HiddenIssue")')).toBeVisible();
   });
 
@@ -140,7 +123,7 @@ test.describe('Board Columns Configuration', () => {
     await saveStatusConfig(page);
 
     // Open a new issue modal and check the status dropdown
-    await goToBoard(page);
+    await navigateTo(page, 'board');
     await page.click('#add-issue-btn');
     await expect(page.locator('#issue-modal')).toBeVisible();
 
@@ -181,7 +164,7 @@ test.describe('Board Columns Configuration', () => {
     await expect(stage1InputB).toHaveValue('Pending');
 
     // Switch to board for project B — column shows "Pending", not "Review"
-    await goToBoard(page);
+    await navigateTo(page, 'board');
     await expect(page.locator('.column[data-status="Stage1"] .column-header h2')).toHaveText('Pending');
 
     // Switch to default project board — column shows "Review"

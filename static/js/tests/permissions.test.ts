@@ -150,15 +150,15 @@ describe('canOpenView', () => {
         [ROLE_ADMIN, 'system-settings', false],
         [ROLE_USER, 'system-settings', false],
     ] as const)('%s may open %s: %s', (role, view, allowed) => {
-        expect(canOpenView({ role }, view, 1)).toBe(allowed);
+        expect(canOpenView({ role }, view)).toBe(allowed);
     });
 
     it.each(['my-work', 'board', 'backlog', 'archive', 'releases'] as const)('every role may open %s', (view) => {
-        expect(canOpenView({ role: ROLE_USER }, view, 1)).toBe(true);
+        expect(canOpenView({ role: ROLE_USER }, view)).toBe(true);
     });
 
     it('denies the settings without a user', () => {
-        expect(canOpenView(null, 'project-settings', 1)).toBe(false);
-        expect(canOpenView(null, 'system-settings', null)).toBe(false);
+        expect(canOpenView(null, 'project-settings')).toBe(false);
+        expect(canOpenView(null, 'system-settings')).toBe(false);
     });
 });

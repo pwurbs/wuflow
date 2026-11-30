@@ -3,7 +3,7 @@
 
 import { test, expect } from './fixtures';
 import type { Page, Route } from './fixtures';
-import { createIssueViaAPI, createLabelViaAPI, createProjectViaAPI, createRelease, createReleaseViaAPI, deleteProjectViaAPI, navigateTo, selectPriority, setStatusConfigViaAPI, switchProject, waitForRender, waitForToast } from './helpers/test-utils';
+import { createIssueViaAPI, createLabelViaAPI, createProjectViaAPI, createRelease, createReleaseViaAPI, deleteProjectViaAPI, holdGet, navigateTo, selectPriority, setStatusConfigViaAPI, switchProject, waitForRender, waitForToast } from './helpers/test-utils';
 
 const FAILURES = [
   { name: 'server error', reason: 'Internal server error', mode: '500' },
@@ -304,18 +304,6 @@ test('a refresh that was superseded does not report its failure', async ({ page 
   await expect(toast(page)).toBeHidden();
   await expect(selectedProject(page)).toHaveText(b.name);
 });
-
-// A response that is held until it is released.
-async function holdGet(page: Page, url: RegExp, answer: (route: Route) => Promise<void>) {
-  let release = () => {};
-  const held = new Promise<void>(resolve => { release = resolve; });
-  await page.route(url, async route => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    await held;
-    await answer(route);
-  });
-  return () => release();
-}
 
 test('releases that arrive after a project switch do not replace those of the new project', async ({ page }) => {
   await createReleaseViaAPI(page.request, b.id, 'Rel of B');

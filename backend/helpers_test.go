@@ -3,7 +3,6 @@ package backend
 import (
 	"context"
 	"net/http"
-	"strings"
 	"testing"
 )
 
@@ -52,15 +51,14 @@ func createIssueOutsideAccessibleProjects(t *testing.T) int {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	for _, stmt := range []string{"PRAGMA foreign_keys = OFF", "UPDATE issues SET project_id = 999 WHERE id = ?", "PRAGMA foreign_keys = ON"} {
-		args := []any{}
-		if strings.Contains(stmt, "?") {
-			args = append(args, issue.ID)
-		}
+	exec := func(stmt string, args ...any) {
 		if _, err := conn.ExecContext(ctx, stmt, args...); err != nil {
 			t.Fatalf("%s: %v", stmt, err)
 		}
 	}
+	exec("PRAGMA foreign_keys = OFF")
+	exec("UPDATE issues SET project_id = 999 WHERE id = ?", issue.ID)
+	exec("PRAGMA foreign_keys = ON")
 	return issue.ID
 }
 

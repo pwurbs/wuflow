@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createIssue, createIssueViaAPI, createProjectViaAPI, createRelease, expectQuickTooltip, navigateTo, selectStatus, switchProject, waitForIssueSave } from './helpers/test-utils';
+import { createIssue, createIssueViaAPI, createProjectViaAPI, createTaskViaAPI, createRelease, expectQuickTooltip, navigateTo, selectStatus, switchProject, waitForIssueSave } from './helpers/test-utils';
 
 test.describe('Backlog View', () => {
   test.beforeEach(async ({ page, login }) => {
@@ -29,10 +29,7 @@ test.describe('Backlog View', () => {
     const project = `tip_${Date.now().toString().slice(-8)}`;
     const projectId = await createProjectViaAPI(request, project);
     const id = await createIssueViaAPI(request, projectId, 'Top row', { status: 'Todo', deadline: '2020-01-01' });
-    for (let i = 1; i <= 6; i++) {
-      const res = await request.post(`/api/issues/${id}/tasks`, { data: { title: `Task ${i}` } });
-      expect(res.status()).toBe(201);
-    }
+    for (let i = 1; i <= 6; i++) await createTaskViaAPI(request, id, `Task ${i}`);
     await page.reload();
     await switchProject(page, { name: project });
     await navigateTo(page, 'backlog');

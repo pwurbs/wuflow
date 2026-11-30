@@ -396,9 +396,7 @@
 
 .settings-entry--clickable {
   cursor: pointer;
-  position: relative;
 }
-
 
 /* User & Project Modals */
 #project-modal-overlay.hidden {

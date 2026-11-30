@@ -11,9 +11,8 @@ import {
   createIssueViaAPI,
   createReleaseViaAPI,
   createLabelViaAPI,
+  DEFAULT_PROJECT_ID,
 } from './helpers/test-utils';
-
-const DEFAULT_PROJECT_ID = 1;
 
 // My Work card of the given title, in the given category column.
 const card = (page: Page, category: 'notStarted' | 'inProgress' | 'done', title: string) =>

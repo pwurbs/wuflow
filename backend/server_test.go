@@ -944,9 +944,14 @@ func staticTestFS() fstest.MapFS {
 	}
 }
 
-// TestStaticRoutes runs the static routes as wired up in StartServer: auth
-// gate, cache headers and conditional requests.
-func TestStaticRoutes(t *testing.T) {
+// staticGet sends a GET to the static routes, with a session if auth and with If-None-Match
+// if ifNoneMatch is not empty.
+type staticGet func(path string, auth bool, ifNoneMatch string) *httptest.ResponseRecorder
+
+// newStaticTestServer wires up the static routes over staticTestFS as StartServer does. It
+// returns the ETags of the files and a function to send requests.
+func newStaticTestServer(t *testing.T) (map[string]string, staticGet) {
+	t.Helper()
 	InitSecretKey("testsecret")
 	fsys := staticTestFS()
 	mux := http.NewServeMux()
@@ -958,6 +963,24 @@ func TestStaticRoutes(t *testing.T) {
 		t.Fatalf("computeETags: %v", err)
 	}
 	token, _ := GenerateAccessToken(&User{ID: 1, Email: "test@example.com", Role: RoleAdmin, Active: true})
+	return etags, func(path string, auth bool, ifNoneMatch string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", path, nil)
+		if auth {
+			req.AddCookie(&http.Cookie{Name: cookieAccessToken, Value: token})
+		}
+		if ifNoneMatch != "" {
+			req.Header.Set("If-None-Match", ifNoneMatch)
+		}
+		rr := httptest.NewRecorder()
+		mux.ServeHTTP(rr, req)
+		return rr
+	}
+}
+
+// TestStaticRoutes runs the static routes as wired up in StartServer: auth
+// gate, cache headers and conditional requests.
+func TestStaticRoutes(t *testing.T) {
+	etags, get := newStaticTestServer(t)
 
 	tests := []struct {
 		name        string
@@ -982,16 +1005,7 @@ func TestStaticRoutes(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest("GET", tt.path, nil)
-			if tt.ifNoneMatch != "" {
-				req.Header.Set("If-None-Match", tt.ifNoneMatch)
-			}
-			if tt.auth {
-				req.AddCookie(&http.Cookie{Name: cookieAccessToken, Value: token})
-			}
-			rr := httptest.NewRecorder()
-			mux.ServeHTTP(rr, req)
-			assertCacheResponse(t, rr, tt.wantStatus, tt.wantCache, tt.wantETag)
+			assertCacheResponse(t, get(tt.path, tt.auth, tt.ifNoneMatch), tt.wantStatus, tt.wantCache, tt.wantETag)
 		})
 	}
 }
@@ -1001,11 +1015,7 @@ func TestStaticRoutes(t *testing.T) {
 // encoded ".." stays inside it (404); a literal ".." is redirected by the mux
 // to the cleaned path, which then goes through the login check.
 func TestStaticRoutesNoBypass(t *testing.T) {
-	InitSecretKey("testsecret")
-	mux := http.NewServeMux()
-	if err := registerStaticRoutes(mux, staticTestFS()); err != nil {
-		t.Fatalf("registerStaticRoutes: %v", err)
-	}
+	_, get := newStaticTestServer(t)
 
 	for _, p := range []string{
 		"/assets/../index.html",
@@ -1018,8 +1028,7 @@ func TestStaticRoutesNoBypass(t *testing.T) {
 		"/assets/%2e%2e/login.html",
 	} {
 		t.Run(p, func(t *testing.T) {
-			rr := httptest.NewRecorder()
-			mux.ServeHTTP(rr, httptest.NewRequest("GET", p, nil))
+			rr := get(p, false, "")
 			if rr.Code == http.StatusOK || strings.Contains(rr.Body.String(), "APP PAGE") {
 				t.Errorf("got %d with body %q, want no app page without a session", rr.Code, rr.Body.String())
 			}
@@ -1055,29 +1064,7 @@ func TestIsAppPath(t *testing.T) {
 // TestStaticAppPaths: every app path gets index.html exactly like "/" (session check, cache
 // headers, 304), everything else stays a 404.
 func TestStaticAppPaths(t *testing.T) {
-	InitSecretKey("testsecret")
-	fsys := staticTestFS()
-	mux := http.NewServeMux()
-	if err := registerStaticRoutes(mux, fsys); err != nil {
-		t.Fatalf("registerStaticRoutes: %v", err)
-	}
-	etags, err := computeETags(fsys)
-	if err != nil {
-		t.Fatalf("computeETags: %v", err)
-	}
-	token, _ := GenerateAccessToken(&User{ID: 1, Email: "test@example.com", Role: RoleAdmin, Active: true})
-	get := func(path string, auth bool, ifNoneMatch string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest("GET", path, nil)
-		if auth {
-			req.AddCookie(&http.Cookie{Name: cookieAccessToken, Value: token})
-		}
-		if ifNoneMatch != "" {
-			req.Header.Set("If-None-Match", ifNoneMatch)
-		}
-		rr := httptest.NewRecorder()
-		mux.ServeHTTP(rr, req)
-		return rr
-	}
+	etags, get := newStaticTestServer(t)
 
 	for _, p := range []string{"/my-work", "/system-settings", "/projects/1/board", "/projects/2/backlog", "/projects/2/archive", "/projects/2/releases", "/projects/2/settings", "/issues/42"} {
 		t.Run(p, func(t *testing.T) { assertAppPage(t, get, p, etags["/index.html"]) })
@@ -1095,7 +1082,7 @@ func TestStaticAppPaths(t *testing.T) {
 
 // assertAppPage checks that path delivers the app page like "/": with a session 200 and 304,
 // without one a redirect to the login that returns to path.
-func assertAppPage(t *testing.T, get func(path string, auth bool, ifNoneMatch string) *httptest.ResponseRecorder, path, etag string) {
+func assertAppPage(t *testing.T, get staticGet, path, etag string) {
 	t.Helper()
 	rr := get(path, true, "")
 	assertCacheResponse(t, rr, http.StatusOK, revalidateCacheControl, etag)
@@ -1138,19 +1125,14 @@ func TestLoginLocation(t *testing.T) {
 // TestStaticRoutesLoginRedirect: the redirect is built from the request as it arrives, so an
 // encoded path that only decodes to an app path gets no next.
 func TestStaticRoutesLoginRedirect(t *testing.T) {
-	InitSecretKey("testsecret")
-	mux := http.NewServeMux()
-	if err := registerStaticRoutes(mux, staticTestFS()); err != nil {
-		t.Fatalf("registerStaticRoutes: %v", err)
-	}
+	_, get := newStaticTestServer(t)
 	for path, want := range map[string]string{
 		"/projects/3/backlog":   "/login?next=%2Fprojects%2F3%2Fbacklog",
 		"/projects/3%2Fbacklog": "/login",
 		"/":                     "/login",
 		"/unknown":              "/login",
 	} {
-		rr := httptest.NewRecorder()
-		mux.ServeHTTP(rr, httptest.NewRequest("GET", path, nil))
+		rr := get(path, false, "")
 		if rr.Code != http.StatusFound || rr.Header().Get("Location") != want {
 			t.Errorf("GET %s: got %d with Location %q, want 302 with %q", path, rr.Code, rr.Header().Get("Location"), want)
 		}

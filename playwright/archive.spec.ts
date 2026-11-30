@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
-import { createIssue, navigateTo, selectStatus } from './helpers/test-utils';
+import { createIssue, dispatchDrop, navigateTo, selectStatus } from './helpers/test-utils';
 
 async function clickAt(page: Page, selector: string) {
   const box = await page.locator(selector).boundingBox();
@@ -188,10 +188,7 @@ test.describe('Archive View', () => {
     // Plan it by dragging it to today. The events are dispatched directly: when other tests' cards
     // push this one below the visible part of the board, dragTo scrolls the board to it and back
     // to the day, and the drag then starts at another card.
-    const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
-    await cardToPlan.dispatchEvent('dragstart', { dataTransfer });
-    await todayCol.dispatchEvent('drop', { dataTransfer });
-    await cardToPlan.dispatchEvent('dragend', { dataTransfer });
+    await dispatchDrop(page, cardToPlan, todayCol);
     await expect(page.locator('.planning-item', { hasText: 'Planned Issue' })).toBeVisible();
 
     // Now go to Board and move to Done (we need it in Done to see it in Archive's Done list)

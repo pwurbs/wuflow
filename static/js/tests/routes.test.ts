@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseRoute, routePath, isAppPath, loginUrl, nextTarget, type Route } from '../routes.ts';
+import { parseRoute, routePath, isAppPath, loginUrl, nextTarget, issuePath, issueIdOfPath, parseIssueId, isGlobalView, type Route } from '../routes.ts';
 
 // Same cases as TestIsAppPath in backend/server_test.go: both sides must agree.
 const APP_PATHS = [
@@ -46,6 +46,36 @@ describe('parseRoute', () => {
   it('reads the largest ID exactly', () => {
     expect(parseRoute('/issues/999999999999999')).toEqual({ view: 'issue', issueId: 999999999999999 });
     expect(parseRoute('/projects/999999999999999/board')).toEqual({ view: 'board', projectId: 999999999999999 });
+  });
+});
+
+describe('issue paths', () => {
+  it('builds and reads the path of an issue', () => {
+    expect(issuePath(42)).toBe('/issues/42');
+    expect(issueIdOfPath('/issues/42')).toBe(42);
+  });
+
+  it.each(['/', '/projects/42/board', '/issues/042', '/issues/42/'])('reads no issue ID from %s', (path) => {
+    expect(issueIdOfPath(path)).toBeNull();
+  });
+
+  it('accepts an ID in the format of URLs only', () => {
+    expect(parseIssueId('17')).toBe(17);
+    expect(parseIssueId('999999999999999')).toBe(999999999999999);
+    expect(parseIssueId('0')).toBeNull();
+    expect(parseIssueId('017')).toBeNull();
+    expect(parseIssueId('1234567890123456')).toBeNull();
+    expect(parseIssueId('17a')).toBeNull();
+  });
+});
+
+describe('isGlobalView', () => {
+  it.each(['my-work', 'system-settings'] as const)('%s has no project', (view) => {
+    expect(isGlobalView(view)).toBe(true);
+  });
+
+  it.each(['board', 'backlog', 'archive', 'releases', 'project-settings'] as const)('%s belongs to a project', (view) => {
+    expect(isGlobalView(view)).toBe(false);
   });
 });
 

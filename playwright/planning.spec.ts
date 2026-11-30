@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createIssue, expectQuickTooltip, selectAssignee, waitForIssueSave, isoDateFromToday } from './helpers/test-utils';
+import { createIssue, dispatchDrop, expectQuickTooltip, selectAssignee, waitForIssueSave, isoDateFromToday } from './helpers/test-utils';
 
 test.describe('Planning Panel', () => {
   test.beforeEach(async ({ page, login }) => {
@@ -506,10 +506,7 @@ test.describe('Planning Panel', () => {
     // Now drag our 'Future Block Test' issue to the future box. The events are dispatched
     // directly: the item (Unscheduled) and the future box are too far apart in the panel
     // for dragTo, whose drop never arrived there, so the test passed without testing anything.
-    const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
-    await item.dispatchEvent('dragstart', { dataTransfer });
-    await futureSection.dispatchEvent('drop', { dataTransfer });
-    await item.dispatchEvent('dragend', { dataTransfer });
+    await dispatchDrop(page, item, futureSection);
     expect(issueSaves).toHaveLength(0);
 
     // Verify it is NOT in future section
@@ -675,9 +672,7 @@ test.describe('Planning Panel', () => {
     const issueCard = page.locator('.column[data-status="Todo"] .board-card:has-text("Done Completion Test")');
     const doneColumn = page.locator('.column[data-status="Done"]');
     // The PUT request that persists the status change
-    const saved = page.waitForResponse(
-      response => response.url().includes('/issues/') && response.request().method() === 'PUT'
-    );
+    const saved = waitForIssueSave(page);
     await issueCard.dragTo(doneColumn);
     await saved;
 

@@ -192,9 +192,10 @@ function groupReleasesByMonth(releases: Release[]) {
 function appendReleaseRow(rel: Release, isOpenSection: boolean, list: Element) {
   const row = buildReleaseRow(rel, isOpenSection);
   if (userCan(state.currentUser, ACTION_UPDATE_RELEASE)) {
-    bySelector(row, '.release-card-left').classList.add('release-card-left--clickable');
-    bySelector(row, '.release-card-left').dataset.tooltip = 'View Details';
-    bySelector(row, '.release-card-left').addEventListener('click', () => openReleaseModal(rel));
+    const left = bySelector(row, '.release-card-left');
+    left.classList.add('release-card-left--clickable');
+    left.dataset.tooltip = 'View Details';
+    left.addEventListener('click', () => openReleaseModal(rel));
   }
   row.querySelector('.release-trigger-btn')?.addEventListener('click', () => handleTriggerReleaseDialog(rel));
   list.appendChild(row);

@@ -2,9 +2,8 @@
 import crypto from 'node:crypto';
 import { test, expect } from './fixtures';
 import type { Page } from './fixtures';
-import { createIssueViaAPI, createProjectViaAPI, deleteIssueViaAPI, navigateTo, switchProject } from './helpers/test-utils';
+import { createIssueViaAPI, createProjectViaAPI, DEFAULT_PROJECT_ID, deleteIssueViaAPI, holdGet, navigateTo, submitLogin, switchProject } from './helpers/test-utils';
 
-const DEFAULT_PROJECT_ID = 1;
 
 // The element of each view with a URL, and the URL segment of a project view.
 const VIEWS = {
@@ -15,8 +14,11 @@ const VIEWS = {
   'project-settings': { el: '#project-settings-view', segment: 'settings' },
 } as const;
 
-async function expectView(page: Page, view: keyof typeof VIEWS | 'my-work') {
-  const el = view === 'my-work' ? '#my-work-view' : VIEWS[view].el;
+// Views without a project, by their element.
+const GLOBAL_VIEWS = { 'my-work': '#my-work-view', 'system-settings': '#system-settings-view' } as const;
+
+async function expectView(page: Page, view: keyof typeof VIEWS | keyof typeof GLOBAL_VIEWS) {
+  const el = view === 'my-work' || view === 'system-settings' ? GLOBAL_VIEWS[view] : VIEWS[view].el;
   await expect(page.locator(el)).toBeVisible();
   await expect(page.locator(`#nav-${view}`)).toHaveClass(/active/);
 }
@@ -53,7 +55,6 @@ test.describe('Routing', () => {
     const name = `route_${crypto.randomBytes(4).toString('hex')}`;
     const projectId = await createProjectViaAPI(page.request, name);
     await page.reload();
-    const defaultName = await page.locator('#project-selector-text').textContent();
 
     await navigateTo(page, 'backlog');
     await switchProject(page, { name });
@@ -65,7 +66,7 @@ test.describe('Routing', () => {
 
     await page.goBack();
     await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/backlog`);
-    await expect(page.locator('#project-selector-text')).toHaveText(defaultName ?? '');
+    await expect(page.locator('#project-selector-text')).toHaveText('default');
     await expect(page.locator('#nav-board')).toHaveAttribute('href', `/projects/${DEFAULT_PROJECT_ID}/board`);
 
     // The project of a URL wins over the stored one
@@ -75,15 +76,7 @@ test.describe('Routing', () => {
   });
 
   // Holds the next answer to the user list, which every refresh loads, until the returned function is called.
-  async function holdUsers(page: Page) {
-    let release = () => {};
-    const released = new Promise<void>(resolve => { release = resolve; });
-    await page.route(/\/api\/users$/, async route => {
-      await released;
-      await route.continue();
-    }, { times: 1 });
-    return release;
-  }
+  const holdUsers = (page: Page) => holdGet(page, /\/api\/users$/, route => route.continue(), { times: 1 });
 
   test('a view is busy and greyed out until a view or project switch has loaded its data', async ({ page }) => {
     const name = `route_${crypto.randomBytes(4).toString('hex')}`;
@@ -174,9 +167,7 @@ test.describe('Routing', () => {
     await page.click('#user-menu-btn');
     await page.click('#user-menu-logout');
     await expect(page).toHaveURL(/\/login/);
-    await page.fill('#login-email', email);
-    await page.fill('#login-password', password);
-    await page.click('#login-btn');
+    await submitLogin(page, email, password);
     await expect(page.locator('#nav-board')).toBeVisible();
 
     await page.goto(`/projects/${DEFAULT_PROJECT_ID}/settings`);
@@ -196,14 +187,13 @@ test.describe('Routing', () => {
     await expect(page).toHaveURL('/system-settings');
     await expect(page.locator('#nav-system-settings')).toHaveAttribute('href', '/system-settings');
     await page.reload();
-    await expect(page.locator('#system-settings-view')).toBeVisible();
-    await expect(page.locator('#nav-system-settings')).toHaveClass(/active/);
+    await expectView(page, 'system-settings');
     await expect(page.locator('.settings-entry').first()).toBeVisible(); // its lists are loaded
 
     await page.goBack();
     await expectView(page, 'backlog');
     await page.goForward();
-    await expect(page.locator('#system-settings-view')).toBeVisible();
+    await expectView(page, 'system-settings');
   });
 
   test('Back closes a form dialog like Cancel', async ({ page }) => {
@@ -237,11 +227,8 @@ test.describe('Routing', () => {
 });
 
 test.describe('Login with return', () => {
-  async function signIn(page: Page, workerServer: { adminEmail: string; adminPassword: string }) {
-    await page.fill('#login-email', workerServer.adminEmail);
-    await page.fill('#login-password', workerServer.adminPassword);
-    await page.click('#login-btn');
-  }
+  const signIn = (page: Page, workerServer: { adminEmail: string; adminPassword: string }) =>
+    submitLogin(page, workerServer.adminEmail, workerServer.adminPassword);
 
   test('a link opened without a session returns to it after the login', async ({ page, login, workerServer }) => {
     await login();

@@ -136,7 +136,6 @@
     align-items: center;
     gap: 3px;
     cursor: pointer;
-    position: relative;
     transition: opacity 0.15s ease, color 0.15s ease;
 }
 

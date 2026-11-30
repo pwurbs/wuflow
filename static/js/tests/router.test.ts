@@ -70,12 +70,12 @@ describe('history entries', () => {
     expect(entryState()).toBeNull();
   });
 
-  it('passes the route and the state of the entry to the history handler', () => {
+  it('passes the route of the entry to the history handler', () => {
     const handler = vi.fn();
     onHistoryChange(handler);
     history.replaceState({ issue: true }, '', '/issues/8');
     globalThis.dispatchEvent(new PopStateEvent('popstate'));
-    expect(handler).toHaveBeenCalledWith({ view: 'issue', issueId: 8 }, { issue: true });
+    expect(handler).toHaveBeenCalledWith({ view: 'issue', issueId: 8 });
   });
 });
 
