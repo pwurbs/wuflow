@@ -962,13 +962,11 @@ func handleCreateComment(w http.ResponseWriter, r *http.Request, issue *Issue) {
 		return
 	}
 
-	// The request context carries only user_id/email/role, so hydrate the author's
-	// name from the DB for the frontend comment header.
-	u, err := GetUserByID(r.Context(), userID)
-	if err != nil {
-		LogError("handleCreateComment: GetUserByID failed, response without author", "id", c.ID, "error", err, "user_email", userEmail)
-	} else if u != nil {
-		c.User = u
+	// Re-read the comment for the author's name, in the same form as GET and PUT return it.
+	if stored, err := GetCommentByID(r.Context(), c.ID, issueID); err != nil {
+		LogError("handleCreateComment: GetCommentByID failed, response without author", "id", c.ID, "error", err, "user_email", userEmail)
+	} else {
+		c = *stored
 	}
 
 	LogInfo("Comment created", "id", c.ID, "issue_id", issueID, "user_email", userEmail)
@@ -1668,7 +1666,7 @@ func handleDeleteUser(w http.ResponseWriter, r *http.Request, id int) {
 		return
 	}
 
-	unassigned, err := DeleteUser(r.Context(), id, actorID, assigneeName(&Issue{Assignee: target}))
+	unassigned, err := DeleteUser(r.Context(), id, actorID, fullName(target.FirstName, target.LastName))
 	if err != nil {
 		if errors.Is(err, ErrUserNotFound) {
 			LogWarn("DeleteUser: not found", "target_id", id, "admin_email", userEmail)

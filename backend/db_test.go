@@ -537,7 +537,7 @@ func TestDBConstraintErrors(t *testing.T) {
 
 	t.Run("CreateIssue_ExecError", func(t *testing.T) {
 		_, _ = DB.Exec(foreignKeyConst)
-		if CreateIssue(context.Background(), &Issue{Title: "T", Status: "todo", ProjectID: 1, Label: &Label{ID: 999}}) == nil {
+		if CreateIssue(context.Background(), &Issue{Title: "T", Status: "todo", ProjectID: 1, Label: &LabelRef{ID: 999}}) == nil {
 			t.Error(expectedErr)
 		}
 	})
@@ -546,7 +546,7 @@ func TestDBConstraintErrors(t *testing.T) {
 		setupTestDB()
 		_, _ = DB.Exec(foreignKeyConst)
 		CreateIssue(context.Background(), &Issue{Title: "T", Status: "todo", ProjectID: 1})
-		if UpdateIssue(context.Background(), &Issue{ID: 1, Title: "T", Status: "todo", ProjectID: 1, Label: &Label{ID: 999}}) == nil {
+		if UpdateIssue(context.Background(), &Issue{ID: 1, Title: "T", Status: "todo", ProjectID: 1, Label: &LabelRef{ID: 999}}) == nil {
 			t.Error(expectedErr)
 		}
 	})
@@ -997,7 +997,7 @@ func TestLabelAssociation(t *testing.T) {
 		Title:     "Issue with Label",
 		Status:    StatusOpen,
 		ProjectID: 1,
-		Label:     lbl,
+		Label:     &LabelRef{ID: lbl.ID},
 	}
 	if err := CreateIssue(context.Background(), issue); err != nil {
 		t.Fatalf(failedToCreateIssueError, err)

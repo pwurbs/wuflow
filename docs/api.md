@@ -690,7 +690,7 @@ Releases group issues into a named, time-boxed delivery. Each release belongs to
 Retrieves all releases for a project, ordered by creation date.
 - **GET** `/projects/:pId/releases`
 - **Path parameters**: `pId` (project)
-- **Response**: Array of release objects (including embedded `owner` user if set)
+- **Response**: Array of release objects (including embedded `owner` with id, email, first_name and last_name if set)
 - **Errors**:
   - `401 Unauthorized` - Not authenticated
   - `404 Not Found` - Project doesn't exist
@@ -727,7 +727,7 @@ Creates a new release within a project (Admin or Sysadmin).
 Retrieves a specific release by ID. Returns `404` if the release belongs to a different project than `:pId`.
 - **GET** `/projects/:pId/releases/:id`
 - **Path parameters**: `pId` (project), `id` (release)
-- **Response**: Release object (including embedded `owner` user if set)
+- **Response**: Release object (including embedded `owner` with id, email, first_name and last_name if set)
 - **Errors**:
   - `401 Unauthorized` - Not authenticated
   - `404 Not Found` - Release doesn't exist in this project

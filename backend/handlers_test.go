@@ -11,6 +11,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -156,7 +157,7 @@ func TestHandleCreateIssueInvalidLabel(t *testing.T) {
 	setupTestDB()
 	defer teardownTestDB()
 
-	issue := &Issue{Title: testIssueTitleNew, Status: StatusOpen, ProjectID: 1, Label: &Label{ID: 999}}
+	issue := &Issue{Title: testIssueTitleNew, Status: StatusOpen, ProjectID: 1, Label: &LabelRef{ID: 999}}
 	body, _ := json.Marshal(issue)
 
 	req, err := http.NewRequest("POST", apiIssues, bytes.NewBuffer(body))
@@ -2136,7 +2137,7 @@ func TestIssueContentHash(t *testing.T) {
 		Description:  "Desc",
 		Status:       StatusOpen,
 		Priority:     PriorityNormal,
-		Label:        &Label{ID: 42},
+		Label:        &LabelRef{ID: 42},
 		AssigneeID:   &assigneeID,
 		Deadline:     &deadline,
 		PlannedDates: []CalendarDate{"2025-01-01"},
@@ -2151,7 +2152,7 @@ func TestIssueContentHash(t *testing.T) {
 	}
 	// Label change → different hash (covers label != nil branch)
 	i2 := *issue
-	i2.Label = &Label{ID: 99}
+	i2.Label = &LabelRef{ID: 99}
 	if issueContentHash(&i2) == h {
 		t.Error("expected different hash when label changes")
 	}
@@ -2943,13 +2944,13 @@ func TestCheckLabel(t *testing.T) {
 		},
 		{
 			name:         "Existent Label",
-			issue:        &Issue{Label: &Label{ID: label.ID}, ProjectID: 1},
+			issue:        &Issue{Label: &LabelRef{ID: label.ID}, ProjectID: 1},
 			expectedRes:  true,
 			expectedCode: http.StatusOK,
 		},
 		{
 			name:         "Non-existent Label",
-			issue:        &Issue{Label: &Label{ID: 999}},
+			issue:        &Issue{Label: &LabelRef{ID: 999}},
 			expectedRes:  false,
 			expectedCode: http.StatusBadRequest,
 		},
@@ -2976,7 +2977,7 @@ func TestCheckLabelDBError(t *testing.T) {
 	DB = closedDB
 	defer func() { DB = oldDB }()
 
-	issue := &Issue{Label: &Label{ID: 1}}
+	issue := &Issue{Label: &LabelRef{ID: 1}}
 	rr := httptest.NewRecorder()
 	res := checkLabel(context.Background(), rr, issue, testAssigneeEmail)
 	if res {
@@ -6137,4 +6138,95 @@ func TestCalendarDateStoredAndServedAsDate(t *testing.T) {
 	if entry == nil || entry.From != "2026-11-01" || entry.To != "2026-11-20" {
 		t.Errorf("deadline history entry = %+v, want 2026-11-01 → 2026-11-20", entry)
 	}
+}
+
+// getJSONAs sends a GET as the given user and decodes the JSON response into a generic value.
+func getJSONAs(t *testing.T, path string, role UserRole, userID int) any {
+	t.Helper()
+	rr := httptest.NewRecorder()
+	testAPI.ServeHTTP(rr, ctxUser(httptest.NewRequest("GET", path, nil), role, userID))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET %s: status %d (%s)", path, rr.Code, rr.Body.String())
+	}
+	var v any
+	if err := json.Unmarshal(rr.Body.Bytes(), &v); err != nil {
+		t.Fatalf("GET %s: decode: %v", path, err)
+	}
+	return v
+}
+
+// assertKeys fails unless obj is a JSON object with exactly the given keys.
+func assertKeys(t *testing.T, what string, obj any, want ...string) {
+	t.Helper()
+	m, ok := obj.(map[string]any)
+	if !ok {
+		t.Errorf("%s: want a JSON object, got %v", what, obj)
+		return
+	}
+	slices.Sort(want)
+	if got := slices.Sorted(maps.Keys(m)); !slices.Equal(got, want) {
+		t.Errorf("%s: keys %v, want %v", what, got, want)
+	}
+}
+
+// An object embedded in another one carries only the fields its query fills, so no field
+// shows a wrong zero value. The full resources keep all their fields.
+func TestEmbeddedReferencesHaveOnlyFilledFields(t *testing.T) {
+	setupTestDB()
+	defer teardownTestDB()
+	ctx := context.Background()
+	issueID, authorID, _ := seedIssueAndUsers(t)
+	label := &Label{Name: "Bug", Color: "#ff0000", ProjectID: 1}
+	if err := CreateLabel(ctx, label); err != nil {
+		t.Fatalf("CreateLabel: %v", err)
+	}
+	release := &Release{ProjectID: 1, Name: "R1", OwnerID: &authorID}
+	if err := CreateRelease(ctx, release); err != nil {
+		t.Fatalf("CreateRelease: %v", err)
+	}
+	if _, err := DB.ExecContext(ctx, "UPDATE issues SET label_id = ?, release_id = ?, assignee_id = ? WHERE id = ?",
+		label.ID, release.ID, authorID, issueID); err != nil {
+		t.Fatalf("assign: %v", err)
+	}
+	if err := CreateHistoryEntry(ctx, &HistoryEntry{IssueID: issueID, UserID: &authorID, Event: EventCreated}); err != nil {
+		t.Fatalf("CreateHistoryEntry: %v", err)
+	}
+	userRefKeys := []string{"id", "email", "first_name", "last_name"}
+	issuePath := apiIssueBase + strconv.Itoa(issueID)
+
+	body, _ := json.Marshal(Comment{Body: "Hi"})
+	rr := httptest.NewRecorder()
+	testAPI.ServeHTTP(rr, ctxUser(httptest.NewRequest("POST", issuePath+"/comments", bytes.NewBuffer(body)), RoleUser, authorID))
+	var created map[string]any
+	if err := json.Unmarshal(rr.Body.Bytes(), &created); rr.Code != http.StatusCreated || err != nil {
+		t.Fatalf("POST comment: status %d (%s)", rr.Code, rr.Body.String())
+	}
+	assertKeys(t, "created comment user", created["user"], userRefKeys...)
+
+	issue, _ := getJSONAs(t, issuePath, RoleUser, authorID).(map[string]any)
+	assertKeys(t, "issue assignee", issue["assignee"], userRefKeys...)
+	assertKeys(t, "issue label", issue["label"], "id", "name", "color")
+	assertKeys(t, "issue release", issue["release"], "id", "name", "status", "release_date")
+
+	releases, _ := getJSONAs(t, apiProjectReleases, RoleUser, authorID).([]any)
+	if len(releases) != 1 {
+		t.Fatalf("want 1 release, got %v", releases)
+	}
+	rel, _ := releases[0].(map[string]any)
+	assertKeys(t, "release owner", rel["owner"], userRefKeys...)
+	assertKeys(t, "release", rel, "id", "project_id", "name", "description", "start_date", "release_date",
+		"closed_at", "status", "owner_id", "owner", "created_at", "updated_at")
+
+	for _, sub := range []string{"/comments", "/history"} {
+		list, _ := getJSONAs(t, issuePath+sub, RoleUser, authorID).([]any)
+		if len(list) != 1 {
+			t.Fatalf("GET %s: want 1 entry, got %v", sub, list)
+		}
+		entry, _ := list[0].(map[string]any)
+		assertKeys(t, sub+" user", entry["user"], userRefKeys...)
+	}
+
+	user := getJSONAs(t, "/api/users/"+strconv.Itoa(authorID), RoleSysAdmin, authorID)
+	assertKeys(t, "full user", user, "id", "email", "first_name", "last_name", "role", "active",
+		"created_at", "updated_at", "last_login")
 }

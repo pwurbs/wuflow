@@ -90,7 +90,12 @@ func assigneeName(i *Issue) string {
 	if i.Assignee == nil {
 		return ""
 	}
-	return strings.TrimSpace(i.Assignee.FirstName + " " + i.Assignee.LastName)
+	return fullName(i.Assignee.FirstName, i.Assignee.LastName)
+}
+
+// fullName is a user's name as history entries show it.
+func fullName(first, last string) string {
+	return strings.TrimSpace(first + " " + last)
 }
 
 func labelName(i *Issue) string {

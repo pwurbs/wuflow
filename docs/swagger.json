@@ -58,6 +58,24 @@
           }
         }
       },
+      "UserRef": {
+        "type": "object",
+        "description": "User embedded in another resource (assignee, release owner, comment or history author)",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "email": {
+            "type": "string"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          }
+        }
+      },
       "Label": {
         "type": "object",
         "properties": {
@@ -75,6 +93,23 @@
           "project_id": {
             "type": "integer",
             "description": "ID of the project this label belongs to"
+          }
+        }
+      },
+      "LabelRef": {
+        "type": "object",
+        "description": "Label embedded in an issue",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 15
+          },
+          "color": {
+            "type": "string",
+            "description": "Hex color code, e.g. #ff0000"
           }
         }
       },
@@ -128,9 +163,8 @@
             "description": "Author; null if the user was later deleted"
           },
           "user": {
-            "nullable": true,
-            "description": "Embedded author user object",
-            "allOf": [{"$ref": "#/components/schemas/User"}]
+            "description": "Author; omitted if the user was later deleted",
+            "allOf": [{"$ref": "#/components/schemas/UserRef"}]
           },
           "body": {
             "type": "string",
@@ -166,9 +200,8 @@
             "description": "Actor; null if the user was later deleted"
           },
           "user": {
-            "nullable": true,
-            "description": "Embedded actor user object",
-            "allOf": [{"$ref": "#/components/schemas/User"}]
+            "description": "Actor; omitted if the user was later deleted",
+            "allOf": [{"$ref": "#/components/schemas/UserRef"}]
           },
           "event": {
             "type": "string",
@@ -234,9 +267,8 @@
             "description": "ID of the user responsible for this release"
           },
           "owner": {
-            "nullable": true,
-            "description": "Embedded owner user object, present when owner_id is set",
-            "allOf": [{"$ref": "#/components/schemas/User"}]
+            "description": "Owner; omitted if no owner",
+            "allOf": [{"$ref": "#/components/schemas/UserRef"}]
           },
           "created_at": {
             "type": "string",
@@ -245,6 +277,29 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "ReleaseRef": {
+        "type": "object",
+        "description": "Release embedded in an issue",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "status": {
+            "type": "string",
+            "enum": ["open", "closed"]
+          },
+          "release_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "YYYY-MM-DD"
           }
         }
       },
@@ -307,17 +362,17 @@
           },
           "label": {
             "nullable": true,
-            "description": "Assigned label with id, name and color only; null if no label",
-            "allOf": [{"$ref": "#/components/schemas/Label"}]
+            "description": "Assigned label; null if no label",
+            "allOf": [{"$ref": "#/components/schemas/LabelRef"}]
           },
           "release": {
             "nullable": true,
-            "description": "Assigned release with id, name, status and release_date only; null if no release",
-            "allOf": [{"$ref": "#/components/schemas/Release"}]
+            "description": "Assigned release; null if no release",
+            "allOf": [{"$ref": "#/components/schemas/ReleaseRef"}]
           },
           "assignee": {
-            "description": "Embedded assignee with id, email, first_name and last_name only; omitted if no assignee",
-            "allOf": [{"$ref": "#/components/schemas/User"}]
+            "description": "Assignee; omitted if no assignee",
+            "allOf": [{"$ref": "#/components/schemas/UserRef"}]
           },
           "project": {
             "description": "Embedded project of the issue",

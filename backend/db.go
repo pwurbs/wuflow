@@ -947,13 +947,13 @@ func GetHistoryByIssueID(ctx context.Context, issueID int) ([]HistoryEntry, erro
 	return history, rows.Err()
 }
 
-// hydrateActivityUser builds a *User from the joined nullable user columns, or nil
+// hydrateActivityUser builds a *UserRef from the joined nullable user columns, or nil
 // when the user_id was NULL (deleted user).
-func hydrateActivityUser(id sql.NullInt64, email, first, last sql.NullString) *User {
+func hydrateActivityUser(id sql.NullInt64, email, first, last sql.NullString) *UserRef {
 	if !id.Valid {
 		return nil
 	}
-	return &User{
+	return &UserRef{
 		ID:        int(id.Int64),
 		Email:     email.String,
 		FirstName: first.String,
@@ -963,11 +963,11 @@ func hydrateActivityUser(id sql.NullInt64, email, first, last sql.NullString) *U
 
 // activityActorScanDest returns scan destinations for a row's own user_id column
 // plus the joined activityUserCols, and a finish func that resolves them into a
-// *int (own user_id, nil when NULL) and a hydrated *User (nil for a deleted user).
-func activityActorScanDest() (dest []any, finish func() (*int, *User)) {
+// *int (own user_id, nil when NULL) and a hydrated *UserRef (nil for a deleted user).
+func activityActorScanDest() (dest []any, finish func() (*int, *UserRef)) {
 	u, uid, uEmail, uFirst, uLast := sql.NullInt64{}, sql.NullInt64{}, sql.NullString{}, sql.NullString{}, sql.NullString{}
 	dest = []any{&u, &uid, &uEmail, &uFirst, &uLast}
-	finish = func() (*int, *User) {
+	finish = func() (*int, *UserRef) {
 		var userID *int
 		if u.Valid {
 			id := int(u.Int64)
@@ -1276,7 +1276,7 @@ func scanIssueRow(s issueScanner) (Issue, error) {
 		}
 	}
 	if lID.Valid {
-		i.Label = &Label{ID: int(lID.Int64), Name: lName.String, Color: lColor.String}
+		i.Label = &LabelRef{ID: int(lID.Int64), Name: lName.String, Color: lColor.String}
 	}
 	if cID.Valid {
 		i.CreatorID = int(cID.Int64)
@@ -1284,7 +1284,7 @@ func scanIssueRow(s issueScanner) (Issue, error) {
 	if aID.Valid {
 		id := int(aID.Int64)
 		i.AssigneeID = &id
-		i.Assignee = &User{ID: id, Email: aEmail.String, FirstName: aFirstName.String, LastName: aLastName.String}
+		i.Assignee = &UserRef{ID: id, Email: aEmail.String, FirstName: aFirstName.String, LastName: aLastName.String}
 	}
 	if uID.Valid {
 		id := int(uID.Int64)
@@ -1297,7 +1297,7 @@ func scanIssueRow(s issueScanner) (Issue, error) {
 	if rID.Valid {
 		id := int(rID.Int64)
 		i.ReleaseID = &id
-		i.Release = &Release{ID: id, Name: rName.String, Status: ReleaseStatus(rStatus.String), ReleaseDate: calendarDate(rReleaseDate)}
+		i.Release = &ReleaseRef{ID: id, Name: rName.String, Status: ReleaseStatus(rStatus.String), ReleaseDate: calendarDate(rReleaseDate)}
 	}
 
 	return i, nil
@@ -1700,7 +1700,7 @@ func hydrateRelease(r *Release, f releaseNullFields) {
 	if f.ownerID.Valid {
 		oid := int(f.ownerID.Int64)
 		r.OwnerID = &oid
-		r.Owner = &User{ID: oid, FirstName: f.ownerFirst.String, LastName: f.ownerLast.String, Email: f.ownerEmail.String}
+		r.Owner = &UserRef{ID: oid, FirstName: f.ownerFirst.String, LastName: f.ownerLast.String, Email: f.ownerEmail.String}
 	}
 }
 

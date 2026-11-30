@@ -71,7 +71,9 @@ func TestHandleCreateCommentLogsAuthorLookupFailure(t *testing.T) {
 	setupTestDB()
 	defer teardownTestDB()
 	_, authorID, _ := seedIssueAndUsers(t)
-	execTestSQL(t, "ALTER TABLE users RENAME COLUMN last_login TO gone")
+	// Every column the re-read needs is also used by the insert or the issue load, so the
+	// re-read is made to fail by deleting the comment right after its insert.
+	execTestSQL(t, "CREATE TRIGGER drop_comment AFTER INSERT ON issue_comments BEGIN DELETE FROM issue_comments WHERE id = NEW.id; END")
 	buf, restore := captureLogs(t)
 	defer restore()
 
@@ -88,7 +90,7 @@ func TestHandleCreateCommentLogsAuthorLookupFailure(t *testing.T) {
 		t.Errorf("want the comment without author, got %+v", got)
 	}
 	entries := logEntries(t, buf)
-	if len(entries) != 1 || entries[0]["level"] != "ERROR" || entries[0]["msg"] != "handleCreateComment: GetUserByID failed, response without author" {
+	if len(entries) != 1 || entries[0]["level"] != "ERROR" || entries[0]["msg"] != "handleCreateComment: GetCommentByID failed, response without author" {
 		t.Errorf("want one ERROR line for the lookup, got %s", buf)
 	}
 }

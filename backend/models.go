@@ -52,9 +52,9 @@ type Issue struct {
 	UpdaterID    *int           `json:"updated_by"`         // Pointer to allow null (if user deleted)
 	ProjectID    int            `json:"project_id"`         // Every issue belongs to a project
 	ReleaseID    *int           `json:"release_id"`         // Pointer to allow null (no release)
-	Assignee     *User          `json:"assignee,omitempty"` // Populated for API responses to avoid N+1 queries
-	Label        *Label         `json:"label"`              // Pointer to manage nil label
-	Release      *Release       `json:"release"`            // Pointer to manage nil release
+	Assignee     *UserRef       `json:"assignee,omitempty"` // Populated for API responses to avoid N+1 queries
+	Label        *LabelRef      `json:"label"`              // Pointer to manage nil label
+	Release      *ReleaseRef    `json:"release"`            // Pointer to manage nil release
 	Project      *Project       `json:"project,omitempty"`  // Populated for API responses
 	Tasks        []Task         `json:"tasks"`
 	CreatedAt    time.Time      `json:"created_at"`
@@ -112,7 +112,7 @@ type HistoryEntry struct {
 	ID        int        `json:"id"`
 	IssueID   int        `json:"issue_id"`
 	UserID    *int       `json:"user_id"`        // actor; nil if the user was deleted
-	User      *User      `json:"user,omitempty"` // hydrated for API responses
+	User      *UserRef   `json:"user,omitempty"` // hydrated for API responses
 	Event     string     `json:"event"`          // see Event* constants
 	Data      ChangeData `json:"data"`           // event-specific payload
 	CreatedAt time.Time  `json:"created_at"`
@@ -123,7 +123,7 @@ type Comment struct {
 	ID        int       `json:"id"`
 	IssueID   int       `json:"issue_id"`
 	UserID    *int      `json:"user_id"`        // author; nil if the user was deleted
-	User      *User     `json:"user,omitempty"` // hydrated for API responses
+	User      *UserRef  `json:"user,omitempty"` // hydrated for API responses
 	Body      string    `json:"body"`           // raw markdown
 	Edited    bool      `json:"edited"`
 	CreatedAt time.Time `json:"created_at"`
@@ -136,6 +136,13 @@ type Label struct {
 	Name      string `json:"name"`
 	Color     string `json:"color"`
 	ProjectID int    `json:"project_id"`
+}
+
+// LabelRef is a label embedded in an issue: only these fields are filled.
+type LabelRef struct {
+	ID    int    `json:"id"`
+	Name  string `json:"name"`
+	Color string `json:"color"`
 }
 
 // Project represents a grouping for issues.
@@ -169,9 +176,17 @@ type Release struct {
 	ClosedAt    *time.Time    `json:"closed_at"`
 	Status      ReleaseStatus `json:"status"`
 	OwnerID     *int          `json:"owner_id"`
-	Owner       *User         `json:"owner,omitempty"`
+	Owner       *UserRef      `json:"owner,omitempty"`
 	CreatedAt   time.Time     `json:"created_at"`
 	UpdatedAt   time.Time     `json:"updated_at"`
+}
+
+// ReleaseRef is a release embedded in an issue: only these fields are filled.
+type ReleaseRef struct {
+	ID          int           `json:"id"`
+	Name        string        `json:"name"`
+	Status      ReleaseStatus `json:"status"`
+	ReleaseDate *CalendarDate `json:"release_date"`
 }
 
 // StatusConfig holds the per-project display names for the four configurable board stage columns.
@@ -257,6 +272,15 @@ type User struct {
 	CreatedAt    time.Time  `json:"created_at"`
 	UpdatedAt    time.Time  `json:"updated_at"`
 	LastLogin    *time.Time `json:"last_login"`
+}
+
+// UserRef is a user embedded in another resource (assignee, release owner, comment or history
+// author): only these fields are filled.
+type UserRef struct {
+	ID        int    `json:"id"`
+	Email     string `json:"email"`
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
 }
 
 // Session represents an active user session (refresh token).

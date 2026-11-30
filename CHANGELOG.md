@@ -8,6 +8,7 @@
 - `#123` in a description or comment now links to issue 123 and shows the issue's title when you point at it, and a pasted issue link shows as `#123`
 - Hover hints are now consistent and appear right away, and in narrow windows the toolbar filters shrink instead of making the page wider than the window
 - Breaking: the API now addresses a single issue and its tasks, comments and history under `/api/issues/{id}`, without the project, so an issue keeps its address when it moves to another project. Scripts that call `/api/projects/{id}/issues/{id}…` must switch to the new paths
+- Breaking: users, labels and releases embedded in API responses now contain only their filled fields. Scripts that need more must load the full object
 
 # 1.5.1
 
