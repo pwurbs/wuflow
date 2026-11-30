@@ -536,7 +536,7 @@ func GetOpenIssuesByProject(ctx context.Context, projectID int) ([]Issue, error)
 // The paths that do not are listed in docs/backend-architecture.md ("checkProjectAccess — the
 // future-membership hook").
 //
-// TODO(per-project-membership): When the project_users table is introduced, select the
+// NOSONAR - TODO(per-project-membership): When the project_users table is introduced, select the
 // user's projects here, e.g. "SELECT project_id FROM project_users WHERE user_id = ?".
 //
 //nolint:unparam // userID and the arguments are unused until per-project membership exists.

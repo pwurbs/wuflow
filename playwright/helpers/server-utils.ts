@@ -21,7 +21,7 @@ export async function waitForServer(url: string): Promise<void> {
       execSync(`curl -s -f ${url}`); //NOSONAR
       return;
     } catch {
-      await new Promise(r => setTimeout(r, 1000));
+      await new Promise(r => setTimeout(r, 1000)); //NOSONAR - polling: each retry must wait for the previous one
       if (i % 5 === 0) console.log(`Waiting for ${url}... (${i}/${maxRetries})`);
     }
   }
