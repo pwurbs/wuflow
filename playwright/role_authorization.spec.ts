@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import crypto from 'node:crypto';
-import { createIssue } from './helpers/test-utils';
+import { createIssue, navigateTo } from './helpers/test-utils';
 
 // Helper to generate random pass
 function generatePassword() {
@@ -30,7 +30,7 @@ test.describe('Role Based Authorization', () => {
     await expect(page.locator('#nav-system-settings')).toBeVisible();
 
     // 2. Create a Standard User
-    await page.click('#nav-system-settings');
+    await navigateTo(page, 'system-settings');
     await page.click('#add-user-btn');
 
     const timestamp = Date.now();
@@ -233,7 +233,7 @@ test.describe('Role Based Authorization', () => {
     await expect(page.locator('#issue-modal')).toBeHidden();
 
     // 7. Verify it's in Archive (Navigate to Archive)
-    await page.click('#nav-archive');
+    await navigateTo(page, 'archive');
     await expect(page.locator(`.card:has-text("${issueTitle}")`)).toBeVisible();
 
     // 8. Open it in Archive
@@ -285,7 +285,7 @@ test.describe('Role Based Authorization', () => {
     await expect(page.locator('.board')).toBeVisible();
 
     // Navigate to Project Settings
-    await page.click('#nav-project-settings');
+    await navigateTo(page, 'project-settings');
     await expect(page.locator('#project-settings-view')).toBeVisible();
 
     // Save button is visible
@@ -304,11 +304,11 @@ test.describe('Role Based Authorization', () => {
     await expect(page.locator('#notification-toast')).toContainText('saved');
 
     // Board should now show a "Review" column
-    await page.click('#nav-board');
+    await navigateTo(page, 'board');
     await expect(page.locator('.column[data-status="Stage1"] .column-header h2')).toHaveText('Review');
 
     // Restore original name
-    await page.click('#nav-project-settings');
+    await navigateTo(page, 'project-settings');
     await page.locator('.sc-name-input[name="stage1_name"]').fill('Pending');
     await page.click('#ps-save-status-config-btn');
     await expect(page.locator('#notification-toast')).toContainText('saved');

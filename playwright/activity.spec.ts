@@ -377,8 +377,9 @@ test.describe('Issue Activity (History + Comments)', () => {
     // Edit the title (triggers a field-change history entry on save).
     await page.click('#title');
     await page.fill('#title', renamed);
+    const saved = page.waitForResponse(r => /\/issues\/\d+$/.test(r.url().split('?')[0]) && r.request().method() === 'PUT');
     await page.click('#modal-title'); // blur to trigger autosave
-    await page.waitForResponse(r => /\/issues\/\d+$/.test(r.url().split('?')[0]) && r.request().method() === 'PUT');
+    await saved;
 
     // Add a task, then complete it — archiving is blocked while a task is open.
     await page.fill('#new-task-title', 'History Task');

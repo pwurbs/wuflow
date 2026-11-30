@@ -50,12 +50,16 @@ npm run typecheck
 - **Cross-Browser**: Tests can run on Chromium, Firefox, and WebKit (Chromium only by default for speed)
 
 ### Parallel Execution
-Tests run fully parallel with 5 workers (`playwright.config.ts`). Each worker has its own server and database, so workers never see each other's data. Tests within a worker share that worker's database, so a test must not rely on data it did not create itself, e.g. use unique names (`Date.now()`) and scope selectors to its own items.
+Tests run fully parallel with 5 workers (`playwright.config.ts`). Each worker has its own server and database, so workers never see each other's data. Tests within a worker share that worker's database, so a test must not rely on data it did not create itself, e.g. use unique names (a random suffix, `crypto.randomBytes(4).toString('hex')`, not a truncated `Date.now()`) and scope selectors to its own items. The number of cards before a test's own also depends on the other tests, so a `dragTo` that needs scrolling can start at another card: dispatch the drag events directly then (`planning.spec.ts`).
 
 To enable cross-browser testing, uncomment Firefox/WebKit in `playwright.config.ts`.
 
 ### Waiting for Asynchronous Data
 Locator assertions (`expect(locator)…`) retry until they pass, but `page.request` calls run at once. Before reading a field that an asynchronous fetch fills in, wait for it explicitly, e.g. `await expect(page.locator('#issue-id')).toHaveValue(/\d+/)` before using the issue id of an open modal in an API call. Otherwise the request goes out with an empty id. Keep this in mind when replacing a DOM assertion with an API check: the locator waited implicitly, the request doesn't.
+
+Use `navigateTo` and `switchProject` (`helpers/test-utils.ts`) for view and project switches: they wait until the view has loaded its data, because until then it ignores keys and clicks. A test that holds the answers the view waits for passes `{ waitForLoad: false }`.
+
+Start `page.waitForResponse` before the action that sends the request, and await it after the action. Started afterwards, it misses a response that arrives first.
 
 ### Ending a Test
 A test ends with an assertion, not with an action. At the end of a test Playwright closes the browser context and aborts every request still running, so an action nobody checks may never reach the server. Do cleanup via the API (e.g. `deleteProjectViaAPI` in `helpers/test-utils.ts`) and assert the response status.

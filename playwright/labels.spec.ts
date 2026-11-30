@@ -1,5 +1,6 @@
+import crypto from 'node:crypto';
 import { test, expect } from './fixtures';
-import { createIssue, expectQuickTooltip, navigateTo, waitForToast } from './helpers/test-utils';
+import { createIssue, expectQuickTooltip, navigateTo, switchProject, waitForToast } from './helpers/test-utils';
 
 test.describe('Label Management', () => {
   test.beforeEach(async ({ page, login }) => {
@@ -93,23 +94,21 @@ test.describe('Project-scoped Labels', () => {
     await navigateTo(page, 'system-settings');
     await page.click('#add-project-btn');
     await expect(page.locator('#project-modal-overlay')).toBeVisible();
-    const projectName = `proj_${Date.now()}`.slice(0, 15);
+    const projectName = `proj_${crypto.randomBytes(4).toString('hex')}`;
     await page.fill('#project-name', projectName);
     await page.click('#project-modal-save');
     await expect(page.locator('#project-modal-overlay')).toBeHidden();
 
     // Switch to default project (project 1) via project selector and create a label
     await navigateTo(page, 'project-settings');
-    await page.click('#project-selector-btn');
-    await page.click('#project-selector-options .custom-option:has-text("default")');
+    await switchProject(page, { name: 'default' });
     const labelName = `ScopedLabel${Date.now().toString().slice(-4)}`;
     await page.fill('#ps-new-label-input', labelName);
     await page.press('#ps-new-label-input', 'Enter');
     await expect(page.locator('#ps-labels-list')).toContainText(labelName);
 
     // Switch to the new project — the label must NOT appear there
-    await page.click('#project-selector-btn');
-    await page.click(`#project-selector-options .custom-option:has-text("${projectName}")`);
+    await switchProject(page, { name: projectName });
     await expect(page.locator('#ps-labels-list')).not.toContainText(labelName);
   });
 
@@ -118,15 +117,14 @@ test.describe('Project-scoped Labels', () => {
     await navigateTo(page, 'system-settings');
     await page.click('#add-project-btn');
     await expect(page.locator('#project-modal-overlay')).toBeVisible();
-    const projectName = `projB_${Date.now()}`.slice(0, 15);
+    const projectName = `projB_${crypto.randomBytes(4).toString('hex')}`;
     await page.fill('#project-name', projectName);
     await page.click('#project-modal-save');
     await expect(page.locator('#project-modal-overlay')).toBeHidden();
 
     // Create a label in the default project
     await navigateTo(page, 'project-settings');
-    await page.click('#project-selector-btn');
-    await page.click('#project-selector-options .custom-option:has-text("default")');
+    await switchProject(page, { name: 'default' });
     const labelName = `LblRefresh${Date.now().toString().slice(-4)}`;
     await page.fill('#ps-new-label-input', labelName);
     await page.press('#ps-new-label-input', 'Enter');
@@ -167,21 +165,18 @@ test.describe('Project-scoped Labels', () => {
 
     // Create a label in default project
     await navigateTo(page, 'project-settings');
-    await page.click('#project-selector-btn');
-    await page.click('#project-selector-options .custom-option:has-text("default")');
+    await switchProject(page, { name: 'default' });
     const labelName = `LblRefresh2${Date.now().toString().slice(-3)}`;
     await page.fill('#ps-new-label-input', labelName);
     await page.press('#ps-new-label-input', 'Enter');
     await waitForToast(page, 'Label created');
 
     // Switch to new project — label should not be shown
-    await page.click('#project-selector-btn');
-    await page.click(`#project-selector-options .custom-option:has-text("${projectName}")`);
+    await switchProject(page, { name: projectName });
     await expect(page.locator('#ps-labels-list')).not.toContainText(labelName);
 
     // Switch back to default — label reappears
-    await page.click('#project-selector-btn');
-    await page.click('#project-selector-options .custom-option:has-text("default")');
+    await switchProject(page, { name: 'default' });
     await expect(page.locator('#ps-labels-list')).toContainText(labelName);
   });
 

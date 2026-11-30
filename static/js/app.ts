@@ -15,7 +15,7 @@ import { setupTooltips } from './components/tooltip.ts';
 import { loadIssues, VIEW_ISSUE_LISTS } from './issue-lists.ts';
 import type { Issue, Project, User } from './models.ts';
 import { viewForIssueStatus } from './status-config.ts';
-import { byId, bySelector, debounce, errorMessage, showConfirm, showLoadFailure, showNotification } from './utils.ts';
+import { byId, bySelector, debounce, errorMessage, markBusy, showConfirm, showLoadFailure, showNotification } from './utils.ts';
 import { initToolbarFilters, bindSearchClear, updateLabelFilterOptions, updatePriorityFilterOptions, updateUserFilterOptions, updateReleaseFilterOptions, setupUserMenu, initProjectSelector, selectProject, updateProjectSelectorOptions } from './components/toolbar.ts';
 import { loginUrl, parseRoute, routePath, type Route, type View } from './routes.ts';
 import { bindNavLink, closeAction, entryState, onHistoryChange, pushEntry, refreshNavHrefs, replaceEntry, type EntryState } from './router.ts';
@@ -403,7 +403,19 @@ function isIssueUrl() {
 function navigateTo(view: View) {
     pushEntry(routePath(routeOfView(view)));
     showView(view);
-    void VIEW_CONFIG[view].onEnter();
+    loadView(VIEW_CONFIG[view].onEnter);
+}
+
+// Ends the busy state of the previous loadView.
+let supersedeViewLoad = () => {};
+
+// Loads the data of the view on screen. Until it is drawn, the view is busy: its content, which may
+// be from the last visit or the previous project, is greyed out and cannot be used. Only the newest
+// load counts, so a superseded one that answers late does not keep the view busy.
+function loadView(load: () => Promise<unknown>) {
+    supersedeViewLoad();
+    const superseded = new Promise<void>(resolve => { supersedeViewLoad = resolve; });
+    void markBusy(VIEW_CONFIG[currentView].el, () => Promise.race([load(), superseded]));
 }
 
 // The view and project a route asks for. A view the user may not open falls back to the Board.
@@ -572,7 +584,7 @@ function showRoute(route: Route | null) {
     // E.g. Back from the issue dialog: its view is on screen and was refreshed when it closed.
     if (target.view === currentView && !projectChanged) return;
     showView(target.view);
-    void (projectChanged ? refreshApp() : VIEW_CONFIG[target.view].onEnter());
+    loadView(projectChanged ? refreshApp : VIEW_CONFIG[target.view].onEnter);
 }
 
 function onProjectChange(reason: 'chosen' | 'fallback', previousId: number | null) {
@@ -585,7 +597,7 @@ function onProjectChange(reason: 'chosen' | 'fallback', previousId: number | nul
         urlProjectId = null;
         showNotification('Project not found', 'error');
     }
-    void refreshApp();
+    loadView(refreshApp);
 }
 
 // Puts the URL of the view on screen into the address bar without adding an entry, e.g. after the

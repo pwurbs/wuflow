@@ -391,12 +391,15 @@ test.describe('Board Functionality', () => {
       // Assign the release
       await page.click('#release-trigger');
       await page.locator(`#release-options .custom-option:has-text("${relName}")`).waitFor({ state: 'visible' });
+      const issueSaved = () => page.waitForResponse(r => r.url().includes('/issues/') && r.request().method() === 'PUT');
+      let saved = issueSaved();
       await page.click(`#release-options .custom-option:has-text("${relName}")`);
-      await page.waitForResponse(r => r.url().includes('/issues/') && r.request().method() === 'PUT');
+      await saved;
 
       // Set deadline after the release date (but < 10 days away to stay out of planning's "10+" bucket)
+      saved = issueSaved();
       await page.fill('#deadline', dlDateStr, { force: true });
-      await page.waitForResponse(r => r.url().includes('/issues/') && r.request().method() === 'PUT');
+      await saved;
 
       await page.click('#done-btn');
       await expect(page.locator('#issue-modal')).toBeHidden();

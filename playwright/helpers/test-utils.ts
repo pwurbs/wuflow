@@ -207,19 +207,25 @@ export async function openIssueByTitle(page: Page, title: string): Promise<void>
   await expect(page.locator('#issue-modal')).toBeVisible();
 }
 
-/**
- * Navigates to a specific view
- */
-// ...
+// waitForLoad: false for a test that holds the answers the view waits for.
+interface LoadOptions { waitForLoad?: boolean }
 
-export async function navigateTo(page: Page, view: 'my-work' | 'board' | 'backlog' | 'system-settings' | 'archive' | 'project-settings' | 'releases'): Promise<void> {
+/** Opens a view with its nav link and waits until it has loaded its data. */
+export async function navigateTo(page: Page, view: 'my-work' | 'board' | 'backlog' | 'system-settings' | 'archive' | 'project-settings' | 'releases', { waitForLoad = true }: LoadOptions = {}): Promise<void> {
   await page.click(`#nav-${view}`);
+  if (waitForLoad) await waitForViewLoaded(page);
 }
 
-/** Switches the project in the toolbar. */
-export async function switchProject(page: Page, project: { name: string }): Promise<void> {
+/** Switches the project in the toolbar and waits until the view has loaded its data. */
+export async function switchProject(page: Page, project: { name: string }, { waitForLoad = true }: LoadOptions = {}): Promise<void> {
   await page.click('#project-selector-btn');
   await page.locator('#project-selector-options .custom-option', { hasText: project.name }).click();
+  if (waitForLoad) await waitForViewLoaded(page);
+}
+
+/** Waits until no view is busy: until then it ignores keys and clicks (docs/frontend.md "Data Loading"). */
+export async function waitForViewLoaded(page: Page): Promise<void> {
+  await expect(page.locator('.view[aria-busy="true"]')).toHaveCount(0);
 }
 
 /** Waits until the page has rendered, for a change that must not show and so cannot be waited for. */

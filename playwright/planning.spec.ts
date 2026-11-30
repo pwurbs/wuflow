@@ -674,12 +674,12 @@ test.describe('Planning Panel', () => {
     // Drag the issue card to the Done column on the Kanban board
     const issueCard = page.locator('.column[data-status="Todo"] .board-card:has-text("Done Completion Test")');
     const doneColumn = page.locator('.column[data-status="Done"]');
-    await issueCard.dragTo(doneColumn);
-
-    // Wait for the PUT request that persists the status change
-    await page.waitForResponse(
+    // The PUT request that persists the status change
+    const saved = page.waitForResponse(
       response => response.url().includes('/issues/') && response.request().method() === 'PUT'
     );
+    await issueCard.dragTo(doneColumn);
+    await saved;
 
     // The planning item should still be visible but styled as done (faded + strikethrough)
     await expect(planningItem).toBeVisible();

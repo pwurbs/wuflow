@@ -107,6 +107,9 @@
 
   /* Disabled, read-only and saving elements (base/utilities.css) */
   --inactive-opacity: 0.5;
+  /* A loading view greys out only after the delay, so fast loads do not flicker */
+  --view-busy-delay: 0.1s;
+  --view-busy-fade: 0.1s;
 
   /* Typography — font families */
   --font-sans: "Figtree", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,

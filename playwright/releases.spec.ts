@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 import type { Page } from './fixtures';
-import { createRelease, triggerRelease, navigateTo, waitForToast, openIssueByTitle, createIssueViaAPI, expectQuickTooltip } from './helpers/test-utils';
+import { createRelease, triggerRelease, navigateTo, waitForToast, openIssueByTitle, createIssueViaAPI, expectQuickTooltip, switchProject } from './helpers/test-utils';
 
 // ─── Release Lifecycle ────────────────────────────────────────────────────────
 
@@ -328,8 +328,7 @@ test.describe('Project-scoped Releases', () => {
 
     // Create release in default project
     await navigateTo(page, 'releases');
-    await page.click('#project-selector-btn');
-    await page.click('#project-selector-options .custom-option:has-text("default")');
+    await switchProject(page, { name: 'default' });
     const relName = `ScopedRel_${Date.now().toString().slice(-5)}`;
     await createRelease(page, { name: relName });
 
@@ -338,8 +337,7 @@ test.describe('Project-scoped Releases', () => {
     const releasesLoad = page.waitForResponse(
       r => /\/projects\/\d+\/releases/.test(r.url()) && r.request().method() === 'GET'
     );
-    await page.click('#project-selector-btn');
-    await page.click(`#project-selector-options .custom-option:has-text("${projectName}")`);
+    await switchProject(page, { name: projectName });
     await releasesLoad;
     // Project B is brand new — it must have zero releases
     await expect(page.locator('.release-row')).toHaveCount(0);
@@ -357,14 +355,12 @@ test.describe('Project-scoped Releases', () => {
 
     // Create release in default project
     await navigateTo(page, 'releases');
-    await page.click('#project-selector-btn');
-    await page.click('#project-selector-options .custom-option:has-text("default")');
+    await switchProject(page, { name: 'default' });
     const relName = `ScopedDrop_${Date.now().toString().slice(-4)}`;
     await createRelease(page, { name: relName });
 
     // Switch to new project and open issue modal
-    await page.click('#project-selector-btn');
-    await page.click(`#project-selector-options .custom-option:has-text("${projectName}")`);
+    await switchProject(page, { name: projectName });
     await navigateTo(page, 'board');
     await page.click('#add-issue-btn');
     await expect(page.locator('#issue-modal')).toBeVisible();

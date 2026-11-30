@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createIssue, createIssueViaAPI, createRelease, expectQuickTooltip, navigateTo, openIssueByTitle, selectPriority, selectStatus, waitForIssueSave, waitForToast, isoDateFromToday } from './helpers/test-utils';
+import { createIssue, createIssueViaAPI, createRelease, expectQuickTooltip, navigateTo, openIssueByTitle, selectPriority, selectStatus, switchProject, waitForIssueSave, waitForToast, isoDateFromToday } from './helpers/test-utils';
 
 const DEFAULT_PROJECT_ID = 1;
 
@@ -250,8 +250,7 @@ test.describe('Project change resets project-scoped fields', () => {
 
     // Create a label in the default project
     await navigateTo(page, 'project-settings');
-    await page.click('#project-selector-btn');
-    await page.click('#project-selector-options .custom-option:has-text("default")');
+    await switchProject(page, { name: 'default' });
     const labelName = `Lbl_${Date.now().toString().slice(-5)}`;
     await page.fill('#ps-new-label-input', labelName);
     await page.press('#ps-new-label-input', 'Enter');
@@ -301,8 +300,7 @@ test.describe('Project change resets project-scoped fields', () => {
     await expect(page.locator('#issue-modal')).toBeHidden();
 
     // Issue now belongs to the new project with Open status (backlog) — switch project and view
-    await page.click('#project-selector-btn');
-    await page.click(`#project-selector-options .custom-option:has-text("${projectName}")`);
+    await switchProject(page, { name: projectName });
     await navigateTo(page, 'backlog');
 
     // Reopen the issue and confirm the reset values were persisted

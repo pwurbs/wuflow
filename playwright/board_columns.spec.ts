@@ -1,11 +1,12 @@
+import crypto from 'node:crypto';
 import { test, expect } from './fixtures';
-import { createIssue, expectQuickTooltip } from './helpers/test-utils';
+import { createIssue, expectQuickTooltip, navigateTo, switchProject } from './helpers/test-utils';
 
 // Helper: navigate to project settings and ensure the correct project is selected.
 // Waits for the GET /statusconfig response that renderStatusConfigSection triggers after
 // selecting the project, guaranteeing the form is fully re-rendered before returning.
 async function goToProjectSettings(page: Parameters<typeof createIssue>[0], projectName = 'default') {
-  await page.click('#nav-project-settings');
+  await navigateTo(page, 'project-settings');
   await expect(page.locator('#project-settings-view')).toBeVisible();
   await page.click('#project-selector-btn');
   const configLoaded = page.waitForResponse(r =>
@@ -21,7 +22,7 @@ async function goToBoard(page: Parameters<typeof createIssue>[0]) {
   const issuesLoaded = page.waitForResponse(r =>
     r.url().includes('/issues/active') && r.request().method() === 'GET'
   );
-  await page.click('#nav-board');
+  await navigateTo(page, 'board');
   await issuesLoaded;
 }
 
@@ -160,10 +161,10 @@ test.describe('Board Columns Configuration', () => {
 
   test('column config changes in one project do not affect other projects', async ({ page }) => {
     // Create a second project
-    await page.click('#nav-system-settings');
+    await navigateTo(page, 'system-settings');
     await page.click('#add-project-btn');
     await expect(page.locator('#project-modal-overlay')).toBeVisible();
-    const projectB = `projB_${Date.now()}`.slice(0, 15);
+    const projectB = `projB_${crypto.randomBytes(4).toString('hex')}`;
     await page.fill('#project-name', projectB);
     await page.click('#project-modal-save');
     await expect(page.locator('#project-modal-overlay')).toBeHidden();
@@ -174,8 +175,7 @@ test.describe('Board Columns Configuration', () => {
     await saveStatusConfig(page);
 
     // Switch to project B — Stage1 should still be "Pending" (default)
-    await page.click('#project-selector-btn');
-    await page.click(`#project-selector-options .custom-option:has-text("${projectB}")`);
+    await switchProject(page, { name: projectB });
     await expect(page.locator('#ps-status-config-content')).toBeVisible();
     const stage1InputB = page.locator('.sc-name-input[name="stage1_name"]');
     await expect(stage1InputB).toHaveValue('Pending');
@@ -185,8 +185,7 @@ test.describe('Board Columns Configuration', () => {
     await expect(page.locator('.column[data-status="Stage1"] .column-header h2')).toHaveText('Pending');
 
     // Switch to default project board — column shows "Review"
-    await page.click('#project-selector-btn');
-    await page.click('#project-selector-options .custom-option:has-text("default")');
+    await switchProject(page, { name: 'default' });
     await expect(page.locator('.column[data-status="Stage1"] .column-header h2')).toHaveText('Review');
 
     // Restore default project

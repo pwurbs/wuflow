@@ -181,21 +181,17 @@ test.describe('Archive View', () => {
   test('prevent archive with planned dates via drag', async ({ page }) => {
     // Create as To-do so it appears on the board (not backlog)
     await createIssue(page, { title: 'Planned Issue', status: 'Todo' });
-
-    // Plan it (drag to planning - simulates adding date)
-    // "Planned Dates" are usually set via Planning View (which is on Board).
-    // Let's go to Planning (Board) view and drag it there.
     await navigateTo(page, 'board');
-
-    // Find the CARD on the board (it's not a planning item yet)
-    // Target specific column to avoid duplicates (e.g. if backlog is also visible or other elements match)
     const cardToPlan = page.locator('.column[data-status="Todo"] .card', { hasText: 'Planned Issue' });
-    await expect(cardToPlan).toBeVisible();
-
     const todayCol = page.locator('.planning-day').filter({ hasNotText: 'Unscheduled' }).first();
-    await cardToPlan.dragTo(todayCol);
 
-    // Verify it appears in planning (confirms planned_dates is set on server)
+    // Plan it by dragging it to today. The events are dispatched directly: when other tests' cards
+    // push this one below the visible part of the board, dragTo scrolls the board to it and back
+    // to the day, and the drag then starts at another card.
+    const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+    await cardToPlan.dispatchEvent('dragstart', { dataTransfer });
+    await todayCol.dispatchEvent('drop', { dataTransfer });
+    await cardToPlan.dispatchEvent('dragend', { dataTransfer });
     await expect(page.locator('.planning-item', { hasText: 'Planned Issue' })).toBeVisible();
 
     // Now go to Board and move to Done (we need it in Done to see it in Archive's Done list)

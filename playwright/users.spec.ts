@@ -21,7 +21,7 @@ test.describe('User Management', () => {
     await page.click('#login-btn');
     await expect(page.locator('#nav-system-settings')).toBeVisible();
 
-    await page.click('#nav-system-settings');
+    await navigateTo(page, 'system-settings');
   });
 
   test('Sysadmin can create, edit, and manage users', async ({ page, workerServer }) => {
@@ -316,7 +316,7 @@ test.describe('User Management', () => {
     await page.fill('#login-password', workerServer.adminPassword);
     await page.click('#login-btn');
     await expect(page.locator('#nav-system-settings')).toBeVisible();
-    await page.click('#nav-system-settings');
+    await navigateTo(page, 'system-settings');
 
     const userRowAfterLogin = page.locator(`.settings-entry:has-text("${testEmail}")`);
     await expect(userRowAfterLogin).toBeVisible();

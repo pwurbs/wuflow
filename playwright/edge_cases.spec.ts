@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { createIssue, createRelease, openIssueByTitle, navigateTo, isoDateFromToday } from './helpers/test-utils';
+import { createIssue, createRelease, openIssueByTitle, navigateTo, isoDateFromToday, switchProject } from './helpers/test-utils';
 
 test.describe('Edge Cases and Validation', () => {
   test.beforeEach(async ({ page, login }) => {
@@ -336,13 +336,11 @@ test.describe('Release Edge Cases', () => {
 
     // Create in default project
     await navigateTo(page, 'releases');
-    await page.click('#project-selector-btn');
-    await page.click('#project-selector-options .custom-option:has-text("default")');
+    await switchProject(page, { name: 'default' });
     await createRelease(page, { name: sharedName });
 
     // Switch to new project and create with the same name — should succeed
-    await page.click('#project-selector-btn');
-    await page.click(`#project-selector-options .custom-option:has-text("${projectName}")`);
+    await switchProject(page, { name: projectName });
     await createRelease(page, { name: sharedName });
     await expect(page.locator('.release-row')).toContainText(sharedName);
   });

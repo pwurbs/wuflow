@@ -74,6 +74,40 @@ test.describe('Routing', () => {
     await expect(page.locator('#project-selector-text')).toHaveText(name);
   });
 
+  // Holds the next answer to the user list, which every refresh loads, until the returned function is called.
+  async function holdUsers(page: Page) {
+    let release = () => {};
+    const released = new Promise<void>(resolve => { release = resolve; });
+    await page.route(/\/api\/users$/, async route => {
+      await released;
+      await route.continue();
+    }, { times: 1 });
+    return release;
+  }
+
+  test('a view is busy and greyed out until a view or project switch has loaded its data', async ({ page }) => {
+    const name = `route_${crypto.randomBytes(4).toString('hex')}`;
+    await createProjectViaAPI(page.request, name);
+    await page.reload();
+    const board = page.locator('.board');
+    await navigateTo(page, 'backlog');
+
+    let release = await holdUsers(page);
+    await navigateTo(page, 'board', { waitForLoad: false });
+    await expect(board).toHaveAttribute('aria-busy', 'true');
+    await expect(board).toHaveCSS('opacity', '0.5');
+    release();
+    await expect(board).not.toHaveAttribute('aria-busy');
+    await expect(board).toHaveCSS('opacity', '1');
+
+    release = await holdUsers(page);
+    await switchProject(page, { name }, { waitForLoad: false });
+    await expect(board).toHaveAttribute('aria-busy', 'true');
+    release();
+    await expect(board).not.toHaveAttribute('aria-busy');
+    await expect(page.locator('#project-selector-text')).toHaveText(name);
+  });
+
   test('Back and Forward move between views', async ({ page }) => {
     await navigateTo(page, 'backlog');
     await navigateTo(page, 'releases');

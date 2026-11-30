@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { test, expect, type Page } from './fixtures';
 import {
   navigateTo,
@@ -40,7 +41,7 @@ test.describe('Project Management', () => {
     await expect(page.locator('#project-modal-overlay')).toBeVisible();
     await expect(page.locator('#project-modal-title')).toHaveText('New Project');
 
-    const projectName = `proj_${Date.now()}`.slice(0, 15);
+    const projectName = `proj_${crypto.randomBytes(4).toString('hex')}`;
     await page.fill('#project-name', projectName);
     await page.fill('#project-description', 'A test project description');
     await page.click('#project-modal-save');
@@ -247,8 +248,7 @@ test.describe('Project Selector', () => {
 
     // Switch to it from the board
     await navigateTo(page, 'board');
-    await page.click('#project-selector-btn');
-    await page.locator(`#project-selector-options .custom-option:has-text("${name}")`).click();
+    await switchProject(page, { name });
     await expect(page.locator('#project-selector-text')).toHaveText(name);
 
     await deleteProjectViaAPI(page.request, name, workerServer.adminPassword);
@@ -337,7 +337,7 @@ test.describe('Project switch while data is loading', () => {
 
   test('a refresh of the previous project that finishes last is ignored', async ({ page }) => {
     const answerA = await hold(page, a.id);
-    await navigateTo(page, 'board');
+    await navigateTo(page, 'board', { waitForLoad: false });
     await switchProject(page, b);
     await expectBoardOfB(page);
 
@@ -354,7 +354,7 @@ test.describe('Project switch while data is loading', () => {
 
   test('Project Settings keep the selected project\'s columns when the previous refresh finishes last', async ({ page }) => {
     const answerA = await hold(page, a.id);
-    await navigateTo(page, 'board');
+    await navigateTo(page, 'board', { waitForLoad: false });
     await switchProject(page, b);
     await expectBoardOfB(page);
     await navigateTo(page, 'project-settings');
@@ -368,8 +368,8 @@ test.describe('Project switch while data is loading', () => {
   test('the issue dialog waits for the selected project\'s options when the previous refresh finishes first', async ({ page }) => {
     const answerA = await hold(page, a.id);
     const answerB = await hold(page, b.id);
-    await navigateTo(page, 'board');
-    await switchProject(page, b);
+    await navigateTo(page, 'board', { waitForLoad: false });
+    await switchProject(page, b, { waitForLoad: false });
     await answerA();
 
     await page.click('#add-issue-btn');
@@ -384,8 +384,8 @@ test.describe('Project switch while data is loading', () => {
 
   test('Project Settings show no column form until the selected project\'s names have arrived', async ({ page }) => {
     const answerB = await hold(page, b.id);
-    await switchProject(page, b);
-    await navigateTo(page, 'project-settings');
+    await switchProject(page, b, { waitForLoad: false });
+    await navigateTo(page, 'project-settings', { waitForLoad: false });
     await expect(page.locator('#ps-status-config-content')).toHaveText('Column names are not loaded.');
     await expect(page.locator('#ps-save-status-config-btn')).toHaveCount(0);
 
@@ -404,17 +404,18 @@ test.describe('Project switch while data is loading', () => {
     await expect(page.locator('#ps-save-status-config-btn')).toHaveCount(0);
   });
 
-  test('a column form drawn for the previous project cannot be saved', async ({ page }) => {
+  test('the column form of the previous project cannot be used during a project switch', async ({ page }) => {
     await navigateTo(page, 'project-settings');
     await expect(columnNames(page).first()).toHaveValue('A-One');
     const answerB = await hold(page, b.id);
-    await switchProject(page, b);
+    await switchProject(page, b, { waitForLoad: false });
 
-    await columnNames(page).first().fill('Changed');
-    await page.click('#ps-save-status-config-btn');
-    await expect(page.locator('#ps-status-config-content')).toHaveText('Column names are not loaded.');
+    await expect(page.locator('#project-settings-view')).toHaveAttribute('aria-busy', 'true');
+    await columnNames(page).first().press('X');
+    await expect(columnNames(page).first()).toHaveValue('A-One');
 
     await answerB();
+    await expect(page.locator('#project-settings-view')).not.toHaveAttribute('aria-busy');
     await expect(columnNames(page).first()).toHaveValue('B-One');
     for (const [project, config] of [[a, CONFIG_A], [b, CONFIG_B]] as const) {
       const stored = await (await page.request.get(`/api/projects/${project.id}/statusconfig`)).json();
@@ -424,7 +425,7 @@ test.describe('Project switch while data is loading', () => {
 
   test('an older refresh of the same project does not undo a newer one', async ({ page }) => {
     const older = await holdAnswers(page, new RegExp(`/api/projects/${a.id}/labels$`), { times: 1 });
-    await navigateTo(page, 'board');
+    await navigateTo(page, 'board', { waitForLoad: false });
     await expect.poll(older.held).toBe(1);
     await createLabelViaAPI(page.request, a.id, 'label-new');
     await navigateTo(page, 'board');
@@ -445,7 +446,7 @@ test.describe('Project switch while data is loading', () => {
     await expectBoardOfB(page);
 
     const answerA = await hold(page, a.id);
-    await switchProject(page, a);
+    await switchProject(page, a, { waitForLoad: false });
     await page.click('#add-issue-btn');
     await expect(page.locator('#release-trigger')).toBeDisabled();
     await page.fill('#title', 'Without release');
@@ -496,14 +497,12 @@ test.describe('Issues with Projects', () => {
 
     // Select the default project and create an issue there
     await navigateTo(page, 'board');
-    await page.click('#project-selector-btn');
-    await page.locator('#project-selector-options .custom-option:has-text("default")').click();
+    await switchProject(page, { name: 'default' });
     const defaultIssueTitle = `DefaultIssue_${Date.now()}`;
     await createIssue(page, { title: defaultIssueTitle, status: 'Todo' });
 
     // Switch to the new project — the default issue should not be visible
-    await page.click('#project-selector-btn');
-    await page.locator(`#project-selector-options .custom-option:has-text("${projectName}")`).click();
+    await switchProject(page, { name: projectName });
     await expect(page.locator('.board')).toBeVisible();
     await expect(page.locator(`.card:has-text("${defaultIssueTitle}")`)).toHaveCount(0);
 

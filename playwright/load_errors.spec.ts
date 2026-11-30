@@ -118,7 +118,7 @@ for (const { name, reason, mode } of FAILURES) {
         await route.fallback();
       });
       await failGet(page, /\/labels$/, mode);
-      await navigateTo(page, 'my-work');
+      await navigateTo(page, 'my-work', { waitForLoad: false });
       await waitForToast(page, `Project data could not be loaded: ${reason}`);
       await expect(page.locator('.my-work-empty')).toHaveText('Your issues are not loaded.');
       answer();
@@ -144,7 +144,7 @@ for (const { name, reason, mode } of FAILURES) {
     test('lists of a view say that they could not be loaded, and load on the next visit', async ({ page }) => {
       await createReleaseViaAPI(page.request, a.id, 'Rel');
       await navigateTo(page, 'board');
-      await expect(page.locator('#release-filter-options .custom-option', { hasText: 'Rel' })).toHaveCount(1);
+      await expect(page.locator('#release-filter-options .custom-option', { hasText: /^\s*Rel\s*$/ })).toHaveCount(1);
       await failGet(page, /\/issues\/(open|archived)$/, mode);
       await navigateTo(page, 'backlog');
       await expect(page.locator('#backlog-list')).toHaveText(`Open issues could not be loaded: ${reason}`);
@@ -293,9 +293,11 @@ test('a refresh that was superseded does not report its failure', async ({ page 
     await held;
     await route.fulfill({ status: 500, body: 'Internal server error' });
   });
-  await navigateTo(page, 'board');
-  await switchProject(page, b);
+  await navigateTo(page, 'board', { waitForLoad: false });
+  await switchProject(page, b, { waitForLoad: false });
   await expect(columns(page)).toHaveText(['Todo', 'B-One', 'Done']);
+  // The superseded refresh still waits for its answer, but no longer keeps the board busy.
+  await expect(page.locator('.board')).not.toHaveAttribute('aria-busy');
   fail();
   await failed;
   await waitForRender(page);
@@ -332,22 +334,22 @@ test('releases that arrive after a project switch do not replace those of the ne
   await expect(page.locator('.release-row')).toHaveText([/Rel of B/]);
 });
 
-test('release deleted during a failing project switch: the issues of the project shown stay', async ({ page, workerServer }) => {
+test('a view is busy during a failing project switch and usable again with the project shown', async ({ page }) => {
   await createReleaseViaAPI(page.request, a.id, 'Rel of A');
   await navigateTo(page, 'board'); // loads the release
-  await expect(page.locator('#release-filter-options .custom-option', { hasText: 'Rel of A' })).toHaveCount(1);
   await navigateTo(page, 'releases');
+  const view = page.locator('#releases-view');
   const fail = await holdGet(page, new RegExp(`/projects/${b.id}/labels$`), route => failRoute(route, '500'));
-  await switchProject(page, b);
-  await page.locator('.release-row', { hasText: 'Rel of A' }).locator('.release-card-left').click();
-  await page.click('#release-modal-delete');
-  await page.fill('#admin-confirm-password', workerServer.adminPassword);
-  await page.click('#admin-confirm-ok-btn');
-  await waitForToast(page, 'Release deleted');
+  await switchProject(page, b, { waitForLoad: false });
+  await expect(view).toHaveAttribute('aria-busy', 'true');
 
   fail();
   await waitForToast(page, 'Project data could not be loaded');
   await expect(selectedProject(page)).toHaveText(a.name);
+  await expect(view).not.toHaveAttribute('aria-busy');
+  await page.locator('.release-row', { hasText: 'Rel of A' }).locator('.release-card-left').click();
+  await expect(page.locator('#release-modal-overlay')).toBeVisible();
+  await page.click('#release-modal-cancel');
   // Without opening the board, which would load it again.
   await expect(cards(page).filter({ hasText: 'Issue in A' })).toHaveCount(1);
   await expect(cards(page).filter({ hasText: 'Issue in B' })).toHaveCount(0);
@@ -409,7 +411,7 @@ for (const where of ['here', 'elsewhere'] as const) {
       await page.click('#admin-confirm-ok-btn');
     } else {
       await deleteProjectViaAPI(page.request, name, workerServer.adminPassword);
-      await navigateTo(page, 'board');
+      await navigateTo(page, 'board', { waitForLoad: false }); // the view stays busy while the dialog asks
     }
     await expect(page.locator('#confirm-title')).toHaveText('wuFlow could not be loaded');
     await expect(page.locator('#confirm-ok-btn')).toBeVisible();
