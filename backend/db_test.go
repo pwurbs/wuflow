@@ -1731,7 +1731,7 @@ func TestReleaseExistsInProject(t *testing.T) {
 }
 
 // GetAccessibleIssue finds an issue by its ID alone, but only if its project is
-// one the user may access; any other issue is indistinguishable from a missing one.
+// one the user may access. Any other issue is indistinguishable from a missing one.
 func TestGetAccessibleIssue(t *testing.T) {
 	setupTestDB()
 	defer teardownTestDB()

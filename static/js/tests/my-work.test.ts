@@ -70,7 +70,8 @@ describe('My Work view', () => {
   it('names each project lane in a pill in its Not Started cell, the most open cards first', () => {
     const pills = [...document.querySelectorAll<HTMLElement>('#my-work-grid .my-work-lane-pill')];
     expect(pills.map(p => p.textContent)).toEqual(['Beta', 'Alpha']);
-    expect(pills.map(p => p.dataset.tooltip)).toEqual(['Open board', 'Open board']);
+    // The tooltip names the project in full, which the pill may cut off.
+    expect(pills.map(p => p.dataset.tooltip)).toEqual(['Open board of Beta', 'Open board of Alpha']);
     expect(pills.map(p => p.closest<HTMLElement>('.my-work-cell')?.dataset.category)).toEqual(['notStarted', 'notStarted']);
     expect(pills[0].querySelector('svg.my-work-lane-icon')).not.toBeNull();
     // No count per lane: the category headers have them.

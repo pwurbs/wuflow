@@ -1197,7 +1197,7 @@ func TestTaskOwnership_404(t *testing.T) {
 	setupTestDB()
 	defer teardownTestDB()
 
-	// Project 1 with issue A and a task; project 2 with issue B (no tasks): a task
+	// Project 1 with issue A and a task, project 2 with issue B (no tasks): a task
 	// addressed via an issue of another project is not found either.
 	CreateProject(context.Background(), &Project{Name: "P2"})
 	issueA := &Issue{Title: "A", Status: StatusOpen, ProjectID: 1}

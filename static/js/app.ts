@@ -180,6 +180,7 @@ async function refreshApp(): Promise<void> {
 
     const [statusConfig, labels, releases, users, projects] = projectData;
     setLoadedProject(projectId);
+    if (projectId === urlProjectId) urlProjectId = null;
     // Names that cannot be loaded again stay, the default columns would hide cards.
     const knownConfig = state.statusConfig?.project_id === projectId ? state.statusConfig : null;
     setStatusConfig(statusConfig.value ?? knownConfig);
@@ -373,7 +374,7 @@ function applyFilterVisibility(shown: readonly FilterWrapper[]) {
 
 type IssueRoute = Extract<Route, { view: 'issue' }>;
 
-// The view and project a route leads to; problem says why it is not the one the route asked for.
+// The view and project a route leads to. Its problem says why it is not the one the route asked for.
 interface Target { view: View; projectId: number | null; problem?: string }
 
 // The route of a view, for the selected project.
@@ -428,7 +429,7 @@ function targetOf(route: Route | null): Target {
     return { view: route.view, projectId };
 }
 
-// The project the URL asked for last: a fallback away from it is reported (onProjectChange).
+// The project the URL asked for, until it has loaded: a fallback away from it is reported (onProjectChange).
 let urlProjectId: number | null = null;
 
 function selectProjectOfUrl(projectId: number | null) {
@@ -438,7 +439,7 @@ function selectProjectOfUrl(projectId: number | null) {
     return true;
 }
 
-// Shows the view of the URL the app was loaded with; the refresh that follows loads its data
+// Shows the view of the URL the app was loaded with. The refresh that follows loads its data
 // and corrects the URL if needed (syncLocation). The project of the URL overrides the stored one.
 // issue: the issue of an issue URL, null if there is none or it could not be loaded.
 function showInitialRoute(route: Route | null, issue: Issue | null) {

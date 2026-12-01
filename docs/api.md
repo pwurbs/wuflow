@@ -12,7 +12,7 @@ All API endpoints except `/api/auth/login` require authentication via HTTPOnly c
 
 ## Handler Mapping
 
-Every route is registered with Go 1.22 method+path syntax in `backend/server.go`; the mux returns `405` automatically when the path matches but no handler is registered for the request method. Project-scoped routes flow through the `checkProjectAccess` helper which validates the `{pId}` URL parameter and checks that the user may access the project. A single issue and everything under it (`/issues/:iId…`) has no project in its path: the server takes the project from the issue. Which projects a user may access is defined once in `accessibleProjects` (`backend/db.go`, today: all projects); issue routes and `/me/issues` use the same definition (see [backend-architecture.md](backend-architecture.md#checkprojectaccess--the-future-membership-hook)).
+Every route is registered with Go 1.22 method+path syntax in `backend/server.go`. The mux returns `405` automatically when the path matches but no handler is registered for the request method. Project-scoped routes flow through the `checkProjectAccess` helper which validates the `{pId}` URL parameter and checks that the user may access the project. A single issue and everything under it (`/issues/:iId…`) has no project in its path: the server takes the project from the issue. Which projects a user may access is defined once in `accessibleProjects` (`backend/db.go`, today: all projects); issue routes and `/me/issues` use the same definition (see [backend-architecture.md](backend-architecture.md#checkprojectaccess--the-future-membership-hook)).
 
 | Endpoint | Method | Handler | Auth | Description |
 | :--- | :--- | :--- | :--- | :--- |
@@ -38,7 +38,7 @@ Every route is registered with Go 1.22 method+path syntax in `backend/server.go`
 | `/issues/:iId` | DELETE | `handleDeleteIssue` | Admin | Delete issue |
 | `/issues/:iId/archive` | POST | `handleArchiveIssue` | Admin | Archive an issue |
 | `/issues/:iId/unarchive` | POST | `handleUnarchiveIssue` | Admin | Unarchive an issue (moves to Done) |
-| `/issues/:iId/move` | POST | `handleMoveIssue` | Admin | Move issue to another project (non-archived only; resets label, release, status) |
+| `/issues/:iId/move` | POST | `handleMoveIssue` | Admin | Move issue to another project (non-archived only, resets label, release, status) |
 | `/issues/:iId/tasks` | POST | `handleCreateTask` | Required | Create task under an issue |
 | `/issues/:iId/tasks/positions` | PUT | `handlePutTaskPositions` | Required | Save the new order of an issue's tasks in one request |
 | `/issues/:iId/tasks/:id` | PUT | `handlePutTask` | Required | Update task |
@@ -66,7 +66,7 @@ Every route is registered with Go 1.22 method+path syntax in `backend/server.go`
 | `/projects/:pId/releases/:id/reopen` | POST | `handleReopenRelease` | Admin | Reopen a closed release |
 | `/version` | GET | `HandleGetVersion` | Required | Get app version |
 
-Resources looked up by `{id}` under `/projects/:pId/` (releases, labels) are verified to belong to the named project — a request for one in another project returns `404`. Issues have no project in their path, so they keep their URL when they move to another project. An issue of a project the user may not access returns `404`, like a missing one. Tasks and comments additionally verify that `{id}` belongs to the `{iId}` named in the URL; cross-issue references return `404`. Why the paths are split this way: [backend-architecture.md](backend-architecture.md#routing).
+Resources looked up by `{id}` under `/projects/:pId/` (releases, labels) are verified to belong to the named project — a request for one in another project returns `404`. Issues have no project in their path, so they keep their URL when they move to another project. An issue of a project the user may not access returns `404`, like a missing one. Tasks and comments additionally verify that `{id}` belongs to the `{iId}` named in the URL, cross-issue references return `404`. Why the paths are split this way: [backend-architecture.md](backend-architecture.md#routing).
 
 **Legend:**
 - **Public**: No authentication required
@@ -297,7 +297,7 @@ Updates an existing issue. The issue stays in its project: a `project_id` in the
 - **Body**: Partial issue object (e.g., `{"status": "Done"}`)
 - **Notes**:
   - Archived issues are read-only — `PUT` returns `403 Forbidden`
-  - Setting `status` to `Archive` via `PUT` returns `400 Bad Request`; use `POST /issues/:iId/archive` instead
+  - Setting `status` to `Archive` via `PUT` returns `400 Bad Request`, use `POST /issues/:iId/archive` instead
   - Supports optimistic locking via `If-Match` / `ETag` headers
 - **Response**: Updated issue object
 - **Errors**:

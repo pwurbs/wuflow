@@ -70,7 +70,7 @@ function createLanePill(lane: MyWorkLane) {
   const pill = document.createElement('a');
   pill.className = 'my-work-lane-pill';
   pill.href = routePath(route);
-  pill.dataset.tooltip = 'Open board';
+  pill.dataset.tooltip = `Open board of ${lane.projectName}`; // also the full name, which the pill may cut off
   handlePlainClicks(pill, () => openRouteCallback?.(route));
   pill.innerHTML = FOLDER_ICON;
   const name = document.createElement('span');

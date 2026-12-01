@@ -1096,7 +1096,7 @@ func assertAppPage(t *testing.T, get staticGet, path, etag string) {
 	}
 }
 
-// TestLoginLocation: the login redirect asks to return only to app paths; anything else,
+// TestLoginLocation: the login redirect asks to return only to app paths. Anything else,
 // in particular a path that could lead to another site, gets the plain login page.
 func TestLoginLocation(t *testing.T) {
 	tests := []struct{ path, want string }{

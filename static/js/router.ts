@@ -2,7 +2,7 @@
 // Back/Forward. Which view a route shows is decided by app.ts.
 import { parseRoute, routePath, type Route } from './routes.ts';
 
-// history.state of the entries the app adds; null on entries the browser created (a loaded URL).
+// history.state of the entries the app adds, null on entries the browser created (a loaded URL).
 export interface EntryState {
   issue?: true;        // an issue opened in the app: the entry before it is the view it was opened from
   background?: string; // path of that view, shown again behind the issue after a reload

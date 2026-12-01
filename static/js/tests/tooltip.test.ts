@@ -27,9 +27,15 @@ describe('tooltipPosition', () => {
   });
 });
 
+// The mouse moves onto el. Only a mouse shows the tooltip.
+function hover(el: Element, pointerType = 'mouse') {
+  el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType }));
+}
+
 describe('quick tooltip', () => {
   let host: HTMLElement;
   const tooltip = () => document.getElementById('quick-tooltip');
+  const isVisible = () => tooltip()?.classList.contains('quick-tooltip--visible') ?? false;
 
   beforeAll(() => {
     setupTooltips();
@@ -47,7 +53,7 @@ describe('quick tooltip', () => {
   });
 
   it('shows the data-tooltip text of the element under the mouse and links it for screen readers', () => {
-    host.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    hover(host);
     expect(tooltip()?.textContent).toBe('Edit Project');
     expect(tooltip()?.classList.contains('quick-tooltip--visible')).toBe(true);
     expect(tooltip()?.getAttribute('role')).toBe('tooltip');
@@ -57,23 +63,24 @@ describe('quick tooltip', () => {
   it('shows it also when the mouse is over a child of the element', () => {
     const icon = document.createElement('span');
     host.appendChild(icon);
-    icon.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    hover(icon);
     expect(tooltip()?.classList.contains('quick-tooltip--visible')).toBe(true);
   });
 
   it('hides it when the mouse moves to an element without a tooltip', () => {
-    host.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-    document.body.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    hover(host);
+    hover(document.body);
     expect(tooltip()?.classList.contains('quick-tooltip--visible')).toBe(false);
     expect(host.hasAttribute('aria-describedby')).toBe(false);
   });
 
   it.each([
-    ['the mouse leaves the window', () => document.dispatchEvent(new MouseEvent('mouseout', { relatedTarget: null }))],
+    ['the mouse leaves the window', () => document.dispatchEvent(new PointerEvent('pointerout', { pointerType: 'mouse', relatedTarget: null }))],
     ['a page area scrolls', () => document.body.dispatchEvent(new Event('scroll'))],
     ['a click starts', () => host.dispatchEvent(new Event('pointerdown', { bubbles: true }))],
+    ['a key is pressed, e.g. Escape closing a dialog', () => host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))],
   ])('hides it when %s', (_case, act) => {
-    host.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    hover(host);
     act();
     expect(tooltip()?.classList.contains('quick-tooltip--visible')).toBe(false);
   });
@@ -82,8 +89,8 @@ describe('quick tooltip', () => {
     const other = document.createElement('button');
     other.dataset.tooltip = 'View Details';
     document.body.appendChild(other);
-    host.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-    other.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    hover(host);
+    hover(other);
     expect(tooltip()?.textContent).toBe('View Details');
     expect(host.hasAttribute('aria-describedby')).toBe(false);
     expect(other.getAttribute('aria-describedby')).toBe('quick-tooltip');
@@ -95,10 +102,16 @@ describe('quick tooltip', () => {
     const template = document.createElement('template');
     template.innerHTML = '<ul><li>First task</li><li>Second task</li></ul>';
     host.appendChild(template);
-    host.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    hover(host);
     expect(tooltip()?.querySelectorAll('li')).toHaveLength(2);
     expect(tooltip()?.textContent).toBe('First taskSecond task');
     expect(template.content.querySelectorAll('li')).toHaveLength(2);
+  });
+
+  it.each(['touch', 'pen'])('shows nothing for a %s, which would leave it on screen after the tap', (pointerType) => {
+    hover(host, pointerType);
+    expect(isVisible()).toBe(false);
+    expect(host.hasAttribute('aria-describedby')).toBe(false);
   });
 
   it('shows nothing for an element whose text is not loaded yet', () => {

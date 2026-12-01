@@ -157,6 +157,23 @@ test.describe('Routing', () => {
     await expectView(page, 'backlog');
   });
 
+  test('deleting a project the URL had named, after it loaded, reports no missing project', async ({ page, workerServer }) => {
+    const name = `route_${crypto.randomBytes(4).toString('hex')}`;
+    const projectId = await createProjectViaAPI(page.request, name);
+    await page.goto(`/projects/${projectId}/board`);
+    await expect(page.locator('#project-selector-text')).toHaveText(name);
+
+    await navigateTo(page, 'system-settings');
+    await page.locator('#projects-list .settings-entry', { hasText: name }).click();
+    await page.click('#project-modal-delete');
+    await page.fill('#admin-confirm-password', workerServer.adminPassword);
+    await page.click('#admin-confirm-ok-btn');
+
+    // The selector falls back to another project, the only message is the success.
+    await expect(page.locator('#project-selector-text')).not.toHaveText(name);
+    await expect(page.locator('#notification-toast')).toHaveText('Project deleted');
+  });
+
   test('a view the role may not open falls back to the board, with a message', async ({ page }) => {
     const email = `route_user_${Date.now()}@example.com`;
     const password = `${crypto.randomBytes(16).toString('hex')}U1!`;

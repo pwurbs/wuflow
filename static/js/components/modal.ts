@@ -532,10 +532,10 @@ export function isIssueModalOpen() {
   return !byId('issue-modal').classList.contains('hidden');
 }
 
-// True if closing now would lose text: an editor of the issue holds unsaved text, or a new
+// True if closing now would lose text: an editor of the issue holds changed text, or a new
 // issue has a title or description.
 export function hasUnsavedText() {
-  if (state.currentIssue) return hasEditorText();
+  if (state.currentIssue) return hasChangedText();
   return byId('title', HTMLInputElement).value.trim() !== '' || byId('description-editor', HTMLTextAreaElement).value.trim() !== '';
 }
 
@@ -1072,6 +1072,25 @@ function hasNewTaskText() {
 
 function hasEditorText() {
   return isEditing() || hasNewTaskText() || getOpenCommentDraft() !== null;
+}
+
+// Like hasEditorText, but an editor counts only if its text differs from what it was opened with.
+function hasChangedText() {
+  return hasChangedTitle() || hasChangedDesc() || hasChangedTask() || hasNewTaskText() || (getOpenCommentDraft()?.changed() ?? false);
+}
+
+function hasChangedTitle() {
+  return isTitleEditing() && byId('title', HTMLInputElement).value.trim() !== originalTitle;
+}
+
+function hasChangedDesc() {
+  return isDescEditing() && byId('description-editor', HTMLTextAreaElement).value !== originalDesc;
+}
+
+// tasks.ts sets data-original-title on the input of the task in edit mode.
+function hasChangedTask() {
+  const input = document.querySelector('#issue-modal .task-title-input[data-original-title]');
+  return input instanceof HTMLInputElement && input.value.trim() !== input.dataset.originalTitle;
 }
 
 // The browser asks before leaving the page only while an editor holds unsaved text. The

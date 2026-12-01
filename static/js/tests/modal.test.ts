@@ -3287,6 +3287,52 @@ describe('URL of the open issue and Back (routing)', () => {
     expect(api.updateIssue).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['the title', () => byId('title').click()],
+    ['the description', () => byId('description-preview').click()],
+  ])('closes on Back without asking when %s is only open for editing', async (_, startEditing) => {
+    await openModalWithMock(makeIssue({ id: 1, title: 'Original', description: 'Text' }));
+    startEditing();
+    expect(hasUnsavedText()).toBe(false);
+
+    expect(await closeFromHistory()).toBe(true);
+    expect(utils.confirmDiscard).not.toHaveBeenCalled();
+    expect(isIssueModalOpen()).toBe(false);
+  });
+
+  it('counts the description once it differs from the text the editor opened with', async () => {
+    await openModalWithMock(makeIssue({ id: 1, description: 'Text' }));
+    byId('description-preview').click();
+    const editor = byId('description-editor', HTMLTextAreaElement);
+    editor.value = 'Changed';
+    expect(hasUnsavedText()).toBe(true);
+    editor.value = 'Text';
+    expect(hasUnsavedText()).toBe(false);
+  });
+
+  it('counts a task in edit mode only once its title changed', async () => {
+    vi.mocked(tasks.renderTasks).mockImplementation((_taskList, container, _issue, callbacks) => {
+      container.innerHTML = '<li class="task-item editing" data-id="101"><input class="task-title-input" value="Task 1" data-original-title="Task 1"></li>';
+      assert(callbacks?.onTaskEditStart);
+      callbacks.onTaskEditStart(vi.fn());
+    });
+    await openModalWithMock(makeIssue({ id: 1, tasks: [makeTask({ id: 101, title: 'Task 1' })] }));
+    expect(hasUnsavedText()).toBe(false);
+    bySelector(document, '#issue-modal .task-title-input', HTMLInputElement).value = 'Changed';
+    expect(hasUnsavedText()).toBe(true);
+    vi.mocked(tasks.renderTasks).mockReset();
+  });
+
+  it('counts an open comment editor only once its text changed', async () => {
+    await openModalWithMock(makeIssue({ id: 1 }));
+    let changed = false;
+    vi.mocked(activity.getOpenCommentDraft).mockReturnValue({ changed: () => changed, save: vi.fn(), discard: vi.fn() });
+    expect(hasUnsavedText()).toBe(false);
+    changed = true;
+    expect(hasUnsavedText()).toBe(true);
+    vi.mocked(activity.getOpenCommentDraft).mockReset();
+  });
+
   it('stays open with the text on Back when the user keeps editing', async () => {
     await openModalWithMock(makeIssue({ id: 1, title: 'Original' }));
     const title = byId('title', HTMLInputElement);

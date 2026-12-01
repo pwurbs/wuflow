@@ -18,7 +18,7 @@ function tooltipElement(): HTMLElement {
   return tooltip;
 }
 
-// Above the element and centred on it; below it if there is no room above. Always inside the window.
+// Above the element and centred on it, below it if there is no room above. Always inside the window.
 export function tooltipPosition(
   target: { top: number; bottom: number; left: number; width: number },
   size: { width: number; height: number },
@@ -68,18 +68,21 @@ function tooltipHostOf(target: EventTarget | null): HTMLElement | null {
   return el instanceof HTMLElement ? el : null;
 }
 
-// Call once at app start.
+// Call once at app start. Only a mouse shows it: a tap would show it after the tap and leave it there.
 export function setupTooltips() {
-  document.addEventListener('mouseover', (e) => {
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType !== 'mouse') return;
     const el = tooltipHostOf(e.target);
     if (el === host) return;
     if (el) showTooltip(el);
     else hideTooltip();
   });
-  document.addEventListener('mouseout', (e) => {
+  document.addEventListener('pointerout', (e) => {
     if (e.relatedTarget === null) hideTooltip(); // the mouse left the window
   });
-  // Scrolling moves the element away from the tooltip, and a click usually changes the view.
+  // Scrolling moves the element away from the tooltip, a click or a key (Escape closing a dialog)
+  // usually changes the view.
   document.addEventListener('scroll', hideTooltip, { capture: true, passive: true });
   document.addEventListener('pointerdown', hideTooltip, { capture: true });
+  document.addEventListener('keydown', hideTooltip, { capture: true });
 }

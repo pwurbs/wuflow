@@ -3,7 +3,7 @@
 // APP_PATH and GLOBAL_VIEWS mirror appPathPattern and appGlobalPaths in backend/server.go:
 // change both together.
 
-// Views with a URL inside a project; 'project-settings' has the URL segment 'settings'.
+// Views with a URL inside a project. 'project-settings' has the URL segment 'settings'.
 export type ProjectView = 'board' | 'backlog' | 'archive' | 'releases' | 'project-settings';
 // Views without a project: their URL is their name.
 export type GlobalView = 'my-work' | 'system-settings';

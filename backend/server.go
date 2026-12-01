@@ -395,7 +395,7 @@ func HandleStaticFiles(next http.Handler) http.HandlerFunc {
 
 // loginLocation is the login page, asked to return to escapedPath after the login if it is an
 // app path other than "/". The Location always points to /login, so it cannot lead to another
-// site; checking next only keeps anything but an app path out of it. login.ts checks next again
+// site. Checking next only keeps anything but an app path out of it. login.ts checks next again
 // before it follows it (docs/user-management.md "Login Redirect").
 func loginLocation(escapedPath string) string {
 	if escapedPath == "/" || !isAppPath(escapedPath) {
@@ -426,7 +426,7 @@ func isAppPath(escapedPath string) bool {
 }
 
 // serveAppPaths serves index.html for every app path, so a reload, a bookmark or a shared link
-// opens the app at that view; the app reads the view from the URL. Other paths pass unchanged.
+// opens the app at that view. The app reads the view from the URL. Other paths pass unchanged.
 // Like http.StripPrefix it rewrites a copy of the request, so the access log keeps the real path.
 func serveAppPaths(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

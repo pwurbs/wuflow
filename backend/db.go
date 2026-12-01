@@ -607,7 +607,7 @@ func getStatusConfigsForIssues(ctx context.Context, issues []Issue) (map[int]Sta
 // project access: use it only where the access is checked already (after a write through
 // withIssue or withProject). A request for an issue goes through withIssue (GetAccessibleIssue).
 func GetIssueByID(ctx context.Context, id int) (*Issue, error) {
-	return getIssue(ctx, "GetIssueByID", queryIssueByID, id) //NOSONAR, query is a compile-time constant; id is a bound parameter
+	return getIssue(ctx, "GetIssueByID", queryIssueByID, id) //NOSONAR, query is a compile-time constant, id is a bound parameter
 }
 
 // GetAccessibleIssue returns the issue only if userID may access its project (accessibleProjects).
@@ -619,7 +619,7 @@ func GetAccessibleIssue(ctx context.Context, userID, id int) (*Issue, error) {
 	return getIssue(ctx, "GetAccessibleIssue", query, append([]any{id}, projectArgs...)...)
 }
 
-// getIssue runs a query for one issue and adds its tasks; nil if there is none.
+// getIssue runs a query for one issue and adds its tasks. Nil if there is none.
 func getIssue(ctx context.Context, caller, query string, args ...any) (*Issue, error) {
 	issue, err := scanIssueRow(DB.QueryRowContext(ctx, query, args...))
 	if errors.Is(err, sql.ErrNoRows) {

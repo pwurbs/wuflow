@@ -8,7 +8,7 @@ A quick map of how routing, handlers, and DB access fit together in `backend/`. 
 | :--- | :--- |
 | [server.go](../backend/server.go) | Declarative route table. Every endpoint is one line: `method`, `path`, factory-wrapped handler. The mux dispatches by method+path (Go 1.22), so there is no `switch r.Method` anywhere. |
 | [handlers.go](../backend/handlers.go) | Two things: the four **factories** (`withRole`, `withResource`, `withProject`, `withProjectResource`) and the **inner handlers** that contain business logic. Inner handlers never re-check permissions or re-parse path variables — that's the factory's job. |
-| [db.go](../backend/db.go) | All SQL. Handlers call these by name; no DB code outside this file. Project-scoped reads/mutations are expressed as queries filtered by both `id` and `project_id` (`GetReleaseByIDInProject`, `DeleteLabel(id, projectID)`), issues by `id` and the projects the user may access (`GetAccessibleIssue`) — see *Resource ownership* below. |
+| [db.go](../backend/db.go) | All SQL. Handlers call these by name, no DB code outside this file. Project-scoped reads/mutations are expressed as queries filtered by both `id` and `project_id` (`GetReleaseByIDInProject`, `DeleteLabel(id, projectID)`), issues by `id` and the projects the user may access (`GetAccessibleIssue`) — see *Resource ownership* below. |
 | [permissions.go](../backend/permissions.go) | `Action` enum + `Can(role, action)` table. Permission rules in one place. |
 | [auth.go](../backend/auth.go) | `AuthMiddleware` (cookie → context: userID, role, email) and JWT/session handling. |
 | [validation.go](../backend/validation.go) | Pure validators called by `decodeAndValidate` inside handlers. Don't put DB-touching checks here. |
