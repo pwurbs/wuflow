@@ -2,7 +2,7 @@
 import crypto from 'node:crypto';
 import { test, expect } from './fixtures';
 import type { Page } from './fixtures';
-import { createIssueViaAPI, createProjectViaAPI, DEFAULT_PROJECT_ID, deleteIssueViaAPI, holdGet, navigateTo, submitLogin, switchProject } from './helpers/test-utils';
+import { createIssueViaAPI, createProjectViaAPI, DEFAULT_PROJECT_ID, deleteIssueViaAPI, holdGet, navigateTo, submitLogin, switchProject, waitForRender, waitForViewLoaded } from './helpers/test-utils';
 
 
 // The element of each view with a URL, and the URL segment of a project view.
@@ -78,20 +78,25 @@ test.describe('Routing', () => {
   // Holds the next answer to the user list, which every refresh loads, until the returned function is called.
   const holdUsers = (page: Page) => holdGet(page, /\/api\/users$/, route => route.continue(), { times: 1 });
 
-  test('a view is busy and greyed out until a view or project switch has loaded its data', async ({ page }) => {
+  test('the view on screen is busy and greyed out until a view or project switch has loaded its data', async ({ page }) => {
     const name = `route_${crypto.randomBytes(4).toString('hex')}`;
     await createProjectViaAPI(page.request, name);
     await page.reload();
-    const board = page.locator('.board');
+    const board = page.locator(VIEWS.board.el);
+    const backlog = page.locator(VIEWS.backlog.el);
     await navigateTo(page, 'backlog');
 
     let release = await holdUsers(page);
     await navigateTo(page, 'board', { waitForLoad: false });
-    await expect(board).toHaveAttribute('aria-busy', 'true');
-    await expect(board).toHaveCSS('opacity', '0.5');
+    await expect(backlog).toHaveAttribute('aria-busy', 'true');
+    await expect(backlog).toHaveCSS('opacity', '0.5');
+    await expect(board).toBeHidden();
     release();
+    await expect(board).toBeVisible();
     await expect(board).not.toHaveAttribute('aria-busy');
     await expect(board).toHaveCSS('opacity', '1');
+    await expect(backlog).toBeHidden();
+    await expect(backlog).not.toHaveAttribute('aria-busy');
 
     release = await holdUsers(page);
     await switchProject(page, { name }, { waitForLoad: false });
@@ -99,6 +104,57 @@ test.describe('Routing', () => {
     release();
     await expect(board).not.toHaveAttribute('aria-busy');
     await expect(page.locator('#project-selector-text')).toHaveText(name);
+  });
+
+  test('a view switch keeps the view on screen until the next one shows its new content', async ({ page }) => {
+    const title = `route_${crypto.randomBytes(4).toString('hex')}`;
+    const board = page.locator(VIEWS.board.el);
+    await navigateTo(page, 'backlog');
+    await navigateTo(page, 'board');
+    await createIssueViaAPI(page.request, DEFAULT_PROJECT_ID, title);
+
+    const release = await holdUsers(page);
+    await navigateTo(page, 'backlog', { waitForLoad: false });
+    // The nav link and the URL follow the click at once, the backlog of the last visit does not show.
+    await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/backlog`);
+    await expect(page.locator('#nav-backlog')).toHaveClass(/active/);
+    await expect(page.locator('#nav-board')).not.toHaveClass(/active/);
+    await expect(board).toBeVisible();
+    await expect(board).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator(VIEWS.backlog.el)).toBeHidden();
+
+    release();
+    await expectView(page, 'backlog');
+    await expect(page.locator('#backlog-list .card', { hasText: title })).toBeVisible();
+    await expect(board).toBeHidden();
+    await waitForViewLoaded(page);
+  });
+
+  test('a second view switch during a load wins', async ({ page }) => {
+    const release = await holdUsers(page);
+    await navigateTo(page, 'backlog', { waitForLoad: false });
+    await navigateTo(page, 'archive');
+    await expectView(page, 'archive');
+    await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/archive`);
+
+    release();
+    await waitForRender(page);
+    await expect(page.locator(VIEWS.backlog.el)).toBeHidden();
+    await expectView(page, 'archive');
+  });
+
+  test('Back to the view on screen during a load stays there', async ({ page }) => {
+    const release = await holdUsers(page);
+    await navigateTo(page, 'backlog', { waitForLoad: false });
+    await page.goBack();
+    await expect(page).toHaveURL(`/projects/${DEFAULT_PROJECT_ID}/board`);
+    await expectView(page, 'board');
+    await waitForViewLoaded(page);
+
+    release();
+    await waitForRender(page);
+    await expect(page.locator(VIEWS.backlog.el)).toBeHidden();
+    await expectView(page, 'board');
   });
 
   test('Back and Forward move between views', async ({ page }) => {

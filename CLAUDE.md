@@ -15,6 +15,7 @@ Docs are the source of truth — read the matching one before changing an area:
 - Configuration options → docs/configuration.md
 - Deployment, reverse proxy, client IP → docs/deployment.md; Helm chart → chart/README.md
 - Security rules and accepted risks → docs/security-guidelines.md
+- Behaviour deliberately left as it is (outside security) → the doc of its area, marked "Accepted limitation". Check it before reporting a finding there
 
 ## Code search
 If `.codegraph/` exists, look up project symbols (function, type, route, component) with CodeGraph

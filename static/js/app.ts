@@ -118,9 +118,9 @@ async function askToTryAgain(err: unknown) {
     await showConfirm('wuFlow could not be loaded', errorMessage(err), 'Try again', null, 'primary');
 }
 
-// Single source of truth for which view is currently visible, shared by
-// refreshApp() and rerenderActiveView() so they can't drift out of sync.
-function getVisibleViews() {
+// Single source of truth for which view the data is for (currentView), shared by refreshApp() and
+// rerenderActiveView() so they can't drift out of sync.
+function getCurrentViews() {
     return {
         backlog: currentView === 'backlog',
         archive: currentView === 'archive',
@@ -141,10 +141,10 @@ async function loadOptional<T>(what: string, load: Promise<T>): Promise<{ value?
 }
 
 // The open/archived issue lists the given view needs on top of the active issues.
-function issueListsFor(visible: ReturnType<typeof getVisibleViews>) {
-    if (visible.releases) return VIEW_ISSUE_LISTS.releases;
-    if (visible.backlog) return VIEW_ISSUE_LISTS.backlog;
-    if (visible.archive) return VIEW_ISSUE_LISTS.archive;
+function issueListsFor(views: ReturnType<typeof getCurrentViews>) {
+    if (views.releases) return VIEW_ISSUE_LISTS.releases;
+    if (views.backlog) return VIEW_ISSUE_LISTS.backlog;
+    if (views.archive) return VIEW_ISSUE_LISTS.archive;
     return [];
 }
 
@@ -154,11 +154,11 @@ let refreshSeq = 0;
 async function refreshApp(): Promise<void> {
     const seq = ++refreshSeq;
     const projectId = state.selectedProjectId;
-    const visible = getVisibleViews();
+    const views = getCurrentViews();
     // Everything is requested in one parallel wave and stored together: nothing renders
     // before all of it has arrived.
     const projectsLoad = fetchProjects();
-    const myWorkLoad = visible.myWork ? loadOptional('My Work', loadMyIssues()) : null;
+    const myWorkLoad = views.myWork ? loadOptional('My Work', loadMyIssues()) : null;
     const projectDataLoad = Promise.all([
         loadOptional('Column names', projectId ? fetchStatusConfig(projectId) : Promise.resolve(null)),
         projectId ? fetchLabelsByProject(projectId) : Promise.resolve([]),
@@ -168,7 +168,7 @@ async function refreshApp(): Promise<void> {
     ]);
     let projectData;
     try {
-        await loadIssues(issueListsFor(visible), projectDataLoad);
+        await loadIssues(issueListsFor(views), projectDataLoad);
         projectData = await projectDataLoad;
     } catch (err) {
         if (seq === refreshSeq) await handleFailedRefresh(err, seq, projectsLoad);
@@ -205,9 +205,9 @@ async function showMyWork(load: ReturnType<typeof loadOptional> | null, seq: num
 }
 
 async function renderRefreshedViews() {
-    const visible = getVisibleViews();
-    updateUserFilterOptions(state.users, visible.releases ? 'releases' : 'issues');
-    if (visible.releases) renderReleaseOwnerOptions(state.users);
+    const views = getCurrentViews();
+    updateUserFilterOptions(state.users, views.releases ? 'releases' : 'issues');
+    if (views.releases) renderReleaseOwnerOptions(state.users);
     updateProjectSelectorOptions(state.projects);
 
     // Priority filter options are static/local so we might not strictly need to call update here unless we want to ensure sync,
@@ -215,17 +215,17 @@ async function renderRefreshedViews() {
     updatePriorityFilterOptions();
 
     renderBoard(refreshApp, openModal, rerenderActiveView);
-    if (visible.backlog) {
+    if (views.backlog) {
         await renderBacklog(refreshApp, openModal, rerenderActiveView);
     }
-    if (visible.archive) {
+    if (views.archive) {
         await renderArchive(refreshApp, openModal, rerenderActiveView);
     }
-    if (visible.projectSettings) {
+    if (views.projectSettings) {
         await renderProjectSettingsView();
     }
-    if (visible.releases) {
-        void renderReleasesView();
+    if (views.releases) {
+        await renderReleasesView();
     }
     renderPlanningPanel();
 }
@@ -255,33 +255,33 @@ async function handleFailedRefresh(err: unknown, seq: number, projectsLoad: Prom
         return;
     }
     showLoadFailure('Project data', err);
-    rerenderActiveView();
+    await renderRefreshedViews();
 }
 
-// Re-renders whatever view is currently visible from already-loaded state, with zero API calls.
+// Re-renders the current view from already-loaded state, with zero API calls.
 function rerenderActiveView() {
     // The label/user/release filter buttons only rebuild their "selected + clear icon"
     // display as a side effect of these calls, so a filter change must still trigger them —
     // just reusing already-cached data instead of re-fetching it.
     updateLabelFilterOptions(state.labels);
     updateReleaseFilterOptions(state.releases);
-    const visible = getVisibleViews();
-    updateUserFilterOptions(state.users, visible.releases ? 'releases' : 'issues');
+    const views = getCurrentViews();
+    updateUserFilterOptions(state.users, views.releases ? 'releases' : 'issues');
 
     renderBoard();
-    if (visible.backlog) {
+    if (views.backlog) {
         void renderBacklog();
     }
-    if (visible.archive) {
+    if (views.archive) {
         void renderArchive();
     }
-    if (visible.projectSettings) {
+    if (views.projectSettings) {
         void renderProjectSettingsView();
     }
-    if (visible.releases) {
+    if (views.releases) {
         void renderReleasesView();
     }
-    if (visible.myWork) {
+    if (views.myWork) {
         renderMyWork();
     }
     renderPlanningPanel();
@@ -299,7 +299,7 @@ function rerenderAfterIssueChange() {
     }
     renderBoard();
     renderPlanningPanel();
-    if (getVisibleViews().myWork) renderMyWork();
+    if (getCurrentViews().myWork) renderMyWork();
 }
 
 function setupEventListeners() {
@@ -359,8 +359,10 @@ const VIEW_CONFIG = {
     'system-settings': { el: systemSettingsView,   nav: navSystemSettings,  hideSidebar: true,  hideProjectSelector: true,  filters: [],                         onEnter: () => renderSystemSettingsView() },
 } as const satisfies Record<View, object>;
 
-// The view on screen.
+// The view the user switched to: the URL, the active nav link and the data follow it at once.
 let currentView: View = 'board';
+// The view on screen. It differs from currentView while a switch loads its data (loadView).
+let shownView: View = 'board';
 
 function applyFilterVisibility(shown: readonly FilterWrapper[]) {
     filterContainer.classList.toggle('hidden', shown.length === 0);
@@ -384,7 +386,7 @@ function routeOfView(view: View): Route {
     return projectId === null ? { view: 'root' } : { view, projectId };
 }
 
-// The URL of the view on screen.
+// The URL of the view switched to.
 function viewPath() {
     return routePath(routeOfView(currentView));
 }
@@ -401,20 +403,25 @@ function issueEntry(): EntryState {
 // A view switch by the user (nav, release chip): a new history entry, then the view and its data.
 function navigateTo(view: View) {
     pushEntry(routePath(routeOfView(view)));
-    showView(view);
+    selectView(view);
     loadView(VIEW_CONFIG[view].onEnter);
 }
 
+// Bumped by every loadView(), so only the newest one shows its view.
+let viewLoadSeq = 0;
 // Ends the busy state of the previous loadView.
 let supersedeViewLoad = () => {};
 
-// Loads the data of the view on screen. Until it is drawn, the view is busy: its content, which may
-// be from the last visit or the previous project, is greyed out and cannot be used. Only the newest
-// load counts, so a superseded one that answers late does not keep the view busy.
+// Loads the data of currentView, which draws hidden, then shows it, also if loading failed, so the
+// error shows in it. Until then shownView is busy: greyed out after a delay, and it cannot be used.
 function loadView(load: () => Promise<unknown>) {
     supersedeViewLoad();
+    const seq = ++viewLoadSeq;
+    const view = currentView;
     const superseded = new Promise<void>(resolve => { supersedeViewLoad = resolve; });
-    void markBusy(VIEW_CONFIG[currentView].el, () => Promise.race([load(), superseded]));
+    void markBusy(VIEW_CONFIG[shownView].el, () => Promise.race([load(), superseded]).finally(() => {
+        if (seq === viewLoadSeq && view !== shownView) showView(view);
+    }));
 }
 
 // The view and project a route asks for. A view the user may not open falls back to the Board.
@@ -446,6 +453,7 @@ function showInitialRoute(route: Route | null, issue: Issue | null) {
     const target = issue ? issueBackground(issue, entryState()) : targetOf(route);
     if (route?.view === 'issue' && !issue) replaceEntry(routePath({ view: 'root' }), null);
     selectProjectOfUrl(target.projectId);
+    selectView(target.view);
     showView(target.view);
     if (target.problem) showNotification(target.problem, 'error');
 }
@@ -580,15 +588,16 @@ function showRoute(route: Route | null) {
     const projectChanged = selectProjectOfUrl(target.projectId);
     if (target.problem) showNotification(target.problem, 'error');
     // E.g. Back from the issue dialog: its view is on screen and was refreshed when it closed.
+    // A view still loading keeps loading.
     if (target.view === currentView && !projectChanged) return;
-    showView(target.view);
+    selectView(target.view);
     loadView(projectChanged ? refreshApp : VIEW_CONFIG[target.view].onEnter);
 }
 
 function onProjectChange(reason: 'chosen' | 'fallback', previousId: number | null) {
     if (reason === 'chosen') {
         urlProjectId = null;
-        if (!canOpenView(state.currentUser, currentView)) showView('board');
+        if (!canOpenView(state.currentUser, currentView)) selectView('board');
         pushEntry(viewPath());
         refreshNavHrefs();
     } else if (previousId !== null && previousId === urlProjectId) {
@@ -598,7 +607,7 @@ function onProjectChange(reason: 'chosen' | 'fallback', previousId: number | nul
     loadView(refreshApp);
 }
 
-// Puts the URL of the view on screen into the address bar without adding an entry, e.g. after the
+// Puts the URL of the view switched to into the address bar without adding an entry, e.g. after the
 // app chose another project than the URL named, and updates the hrefs of the nav links.
 function syncLocation() {
     refreshNavHrefs();
@@ -606,15 +615,18 @@ function syncLocation() {
     replaceEntry(viewPath());
 }
 
-// Shows the view without loading anything (see VIEW_CONFIG onEnter).
+// Makes the view currentView, with its nav link active.
+function selectView(view: View) {
+    currentView = view;
+    for (const c of Object.values(VIEW_CONFIG)) c.nav.classList.toggle('active', c === VIEW_CONFIG[view]);
+}
+
+// Puts the view on screen with its toolbar, without loading anything (see VIEW_CONFIG onEnter).
 function showView(view: View) {
     const cfg = VIEW_CONFIG[view];
-    currentView = view;
+    shownView = view;
 
-    Object.values(VIEW_CONFIG).forEach(c => { c.el.classList.add('hidden'); c.nav.classList.remove('active'); });
-
-    cfg.el.classList.remove('hidden');
-    cfg.nav.classList.add('active');
+    for (const c of Object.values(VIEW_CONFIG)) c.el.classList.toggle('hidden', c !== cfg);
     sidebar.classList.toggle('hidden', cfg.hideSidebar);
     projectSelectorContainer.classList.toggle('hidden', cfg.hideProjectSelector);
     applyFilterVisibility(cfg.filters);

@@ -120,9 +120,26 @@ for (const { name, reason, mode } of FAILURES) {
       await failGet(page, /\/labels$/, mode);
       await navigateTo(page, 'my-work', { waitForLoad: false });
       await waitForToast(page, `Project data could not be loaded: ${reason}`);
-      await expect(page.locator('.my-work-empty')).toHaveText('Your issues are not loaded.');
+      // The view on screen stays until My Work has its issues.
+      await expect(page.locator('#my-work-view')).toBeHidden();
       answer();
       await expect(page.locator('#my-work-grid .card', { hasText: 'Issue mine' }).first()).toBeVisible();
+    });
+
+    test('a failed view switch shows the next view only once its list has loaded', async ({ page }) => {
+      await navigateTo(page, 'backlog');
+      await navigateTo(page, 'board');
+      await createIssueViaAPI(page.request, a.id, 'Issue new open');
+      await failGet(page, /\/labels$/, mode);
+      const answer = await holdGet(page, /\/issues\/open$/, route => route.continue());
+      await navigateTo(page, 'backlog', { waitForLoad: false });
+      await waitForToast(page, `Project data could not be loaded: ${reason}`);
+      // The backlog of the last visit does not show while its list loads again.
+      await expect(page.locator('.board')).toBeVisible();
+      await expect(page.locator('#backlog-view')).toBeHidden();
+      answer();
+      await expect(page.locator('#backlog-list .card', { hasText: 'Issue new open' })).toBeVisible();
+      await expect(page.locator('.board')).toBeHidden();
     });
 
     test('My Work: says that the issues are not loaded instead of that there are none', async ({ page }) => {

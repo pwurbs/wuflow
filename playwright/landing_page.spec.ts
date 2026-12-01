@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { navigateTo } from './helpers/test-utils';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -108,8 +109,8 @@ test.describe('Landing Page', () => {
     };
 
     for (const { view, first, filterLine } of views) {
-      await page.click(`#nav-${view}`);
-      await expect(page.locator(`#nav-${view}`)).toHaveClass(/active/);
+      // The toolbar follows when the view shows, after its data has loaded, not with the nav link.
+      await navigateTo(page, view);
 
       const logo = await box('.header-left');
       const toolbar = await box('.toolbar');

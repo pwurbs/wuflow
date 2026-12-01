@@ -28,7 +28,8 @@
   pointer-events: none;
 }
 
-/* A view loading its data (docs/frontend.md "Data Loading"). Its end shows at once. */
+/* The view on screen while the next one loads its data (docs/frontend.md "Data Loading").
+   Its end shows at once. */
 .view[aria-busy="true"] {
   transition: opacity var(--view-busy-fade) ease-in var(--view-busy-delay);
 }
