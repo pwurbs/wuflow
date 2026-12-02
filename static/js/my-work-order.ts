@@ -2,7 +2,7 @@
 // within a cell. No DOM, so it is unit-tested on its own (like filters.ts).
 import { STATUS_TODO, STATUS_DONE, IN_PROGRESS_STATUSES } from './status-config.ts';
 import { PRIORITY_HIGH } from './domain-constants.ts';
-import { getEffectiveDeadlineInfo } from './components/planning.ts';
+import { getEffectiveDeadlineInfo, isNearDeadline } from './components/planning.ts';
 import type { IssueStatus } from './status-config.ts';
 import type { CalendarDate, MyIssue } from './models.ts';
 
@@ -36,18 +36,31 @@ function compareInProgress(a: MyIssue, b: MyIssue) {
 
 interface LaneRank {
   highCount: number;
-  nextHighDeadline: CalendarDate | null; // the earliest effective deadline of the High issues
+  nextHighDeadline: CalendarDate | null; // of the High issues
+  nextDeadline: CalendarDate | null; // of all open issues
   openCount: number;
+}
+
+// The earliest effective deadline of the issues, if it is near: a later one counts as none.
+function nextNearDeadline(issues: MyIssue[]) {
+  let next: CalendarDate | null = null;
+  for (const issue of issues) {
+    const date = getEffectiveDeadlineInfo(issue)?.date;
+    if (date && isNearDeadline(date) && (next === null || date < next)) next = date;
+  }
+  return next;
 }
 
 // Only open cards (Not Started, In Progress) count: Done needs no attention.
 function laneRank(lane: MyWorkLane): LaneRank {
   const open = [...lane.cells.notStarted, ...lane.cells.inProgress];
-  const deadlines = open
-    .filter(issue => issue.priority === PRIORITY_HIGH)
-    .map(issue => getEffectiveDeadlineInfo(issue)?.date ?? null);
-  const dated = deadlines.filter(d => d !== null).toSorted((x, y) => x.localeCompare(y));
-  return { highCount: deadlines.length, nextHighDeadline: dated[0] ?? null, openCount: open.length };
+  const high = open.filter(issue => issue.priority === PRIORITY_HIGH);
+  return {
+    highCount: high.length,
+    nextHighDeadline: nextNearDeadline(high),
+    nextDeadline: nextNearDeadline(open),
+    openCount: open.length,
+  };
 }
 
 // The earlier deadline first (an overdue one is the earliest), no deadline last.
@@ -62,13 +75,13 @@ function compareLanes(a: LaneRank, b: LaneRank) {
   return Number(b.highCount > 0) - Number(a.highCount > 0)
     || compareDeadline(a.nextHighDeadline, b.nextHighDeadline)
     || b.highCount - a.highCount
+    || compareDeadline(a.nextDeadline, b.nextDeadline)
     || b.openCount - a.openCount;
 }
 
 /**
- * Groups the issues into one lane per project, each split into the three categories. Projects
- * with High issues come first, by the nearest deadline of these, then by their number. Then the
- * project with the most open cards, then by name. Cells keep the board order.
+ * Groups the issues into one lane per project, each split into the three categories, in the
+ * lane order of docs/usage-guide.md ("Project lanes"). Cells keep the board order.
  */
 export function buildLanes(issues: MyIssue[]): MyWorkLane[] {
   const lanes = new Map<number, MyWorkLane>();

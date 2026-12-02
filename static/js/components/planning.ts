@@ -29,6 +29,15 @@ export function getEffectiveDeadlineInfo(issue: Issue) {
   return minInfo;
 }
 
+// The planning horizon: the planning shows this many days, and a deadline up to its end counts
+// as near (also for the order of the My Work lanes).
+export const PLANNING_DAYS = 10;
+
+// Whether a deadline is overdue or due within the planning horizon.
+export function isNearDeadline(date: CalendarDate) {
+  return date <= addDaysISO(todayISO(), PLANNING_DAYS);
+}
+
 // How a planning list differs between the project board (default) and My Work.
 export interface PlanningListOptions {
   // No drag & drop, no drop targets, no remove buttons, no element IDs.
@@ -78,7 +87,7 @@ export function countPlanningEntries(issues: Issue[]) {
 
 /**
  * Fills planningList with the planning of the given issues (Unplanned Deadlines, Past
- * Planning, the next 10 days, Future Planning) and returns the number of items shown.
+ * Planning, the days of the planning horizon, Future Planning) and returns the number of items shown.
  */
 export function buildPlanningList(planningList: HTMLElement, filteredIssues: Issue[], opts: PlanningListOptions = {}) {
   planningList.innerHTML = '';
@@ -120,14 +129,12 @@ export function buildPlanningList(planningList: HTMLElement, filteredIssues: Iss
     addDay('Past Planning', 'past');
   }
 
-  // Next 10 Days
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < PLANNING_DAYS; i++) {
     const dateId = addDaysISO(today, i);
     addDay(formatISODate(dateId, { weekday: 'short', month: 'short', day: 'numeric' }), dateId);
   }
 
-  // Future Planning (for > 10 days)
-  const futureCutoff = addDaysISO(today, 10);
+  const futureCutoff = addDaysISO(today, PLANNING_DAYS);
 
   const hasFutureIssues = filteredIssues.some(issue => issue.planned_dates?.some(dateStr => dateStr >= futureCutoff));
 
@@ -358,15 +365,13 @@ function createUnscheduledSection(issues: Issue[], opts: PlanningListOptions) {
   const content = document.createElement('div');
   content.className = 'planning-section-content';
 
-  const tenDaysFromNow = addDaysISO(todayISO(), 10);
-
   const nearTermIssues: Issue[] = [];
   const farTermIssues: Issue[] = [];
 
   issues.forEach(issue => {
     const info = getEffectiveDeadlineInfo(issue);
     if (info?.date) {
-      if (info.date > tenDaysFromNow) {
+      if (!isNearDeadline(info.date)) {
         farTermIssues.push(issue);
       } else {
         nearTermIssues.push(issue);
@@ -392,7 +397,7 @@ function createUnscheduledSection(issues: Issue[], opts: PlanningListOptions) {
 
     // Toggle icon (optional, or just text)
     const arrow = isFarTermUnscheduledExpanded ? '▼' : '▶';
-    farHeader.innerHTML = `<span class="planning-section-subtitle">${arrow} 10+ days away [${farTermIssues.length}]</span>`;
+    farHeader.innerHTML = `<span class="planning-section-subtitle">${arrow} ${PLANNING_DAYS}+ days away [${farTermIssues.length}]</span>`;
 
     const farContent = document.createElement('div');
     farContent.className = 'planning-section-content far-term';
@@ -407,7 +412,7 @@ function createUnscheduledSection(issues: Issue[], opts: PlanningListOptions) {
       isFarTermUnscheduledExpanded = !isFarTermUnscheduledExpanded;
       farContent.style.display = isFarTermUnscheduledExpanded ? 'flex' : 'none';
       const arrow = isFarTermUnscheduledExpanded ? '▼' : '▶';
-      bySelector(farHeader, '.planning-section-subtitle').innerHTML = `${arrow} 10+ days away [${farTermIssues.length}]`;
+      bySelector(farHeader, '.planning-section-subtitle').innerHTML = `${arrow} ${PLANNING_DAYS}+ days away [${farTermIssues.length}]`;
     });
 
     content.appendChild(farHeader);

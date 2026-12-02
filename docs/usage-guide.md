@@ -144,7 +144,7 @@ Deadlines can be assigned to issues and/or tasks. But **planned dates can only b
 - The deadline is **red-colored** when it is **overdue**, when it is **later than the release date** of the issue's release, or when the **planned date is later than the deadline**. The tooltip names the reason. Deadlines on the cards follow the same rules, except for the planned date.
 - **Planned items in the past** are shown in a dedicated box "Past Planning". You should **delete these entries or move them to another day**.
 - Issues with status **Done** remain visible in the planning sidebar but are shown **faded with a strikethrough title**, so you can still see what was accomplished without the entry cluttering your active plan. Use the red cross to remove them once you no longer need them.
-- Issues **planned more than 10 days in the future** are collected in a box "Future Planning" at the bottom of the Planning Sidebar.
+- Issues **planned 10 or more days in the future** are collected in a box "Future Planning" at the bottom of the Planning Sidebar.
 - There is a **mutual highlighting** when hovering over a planning item or an issue on the board.
 
 The planning sidebar next to the board is the **team view of the selected project**: it shows the plan of everyone working in this project. If there are many users active on the board, its entries could be overwhelming. In that case, you can filter it to show only your issues: when you select your name in the filter box, only your issues of this project are considered. For **your personal plan across all projects**, use the [My Work view](#the-my-work-view).
@@ -157,7 +157,14 @@ My Work shows all active issues assigned to you, from **all projects**, in one p
 <img src="screenshots/my-work.png" alt="My Work" width="1000">
 
 - **Columns**: Not Started (Todo), In Progress (all stages between Todo and Done) and Done. Open (backlog) and archived issues are not shown.
-- **Project lanes**: each project with active issues of yours has its own row. Projects with high priority issues come first, the one whose high priority issue is due soonest at the top (overdue first, without deadline last, task deadlines count as well), then the one with more high priority issues. The other projects follow, the one with the most issues in Not Started and In Progress first. Issues in Done do not count. Projects that are equal in all of this are sorted by name. The project name stands on the line above its row. Click it to open the project's board.
+- **Project lanes**: each project with active issues of yours has its own row. The project name stands on the line above its row. Click it to open the project's board. The rows are sorted by these rules, each one deciding only between projects that are equal in the ones before it:
+  1. Projects with high priority issues come first, the one whose high priority issue is due soonest at the top.
+  2. Then the project with more high priority issues.
+  3. Then the project whose issue is due soonest, of any priority.
+  4. Then the project with more issues.
+  5. Then the project name.
+
+  Only issues in Not Started and In Progress count, not those in Done. Overdue counts as due soonest. A deadline counts only if it is overdue or at most 10 days away, the same limit as in the Unplanned Deadlines box. A deadline further away counts like none. An issue is due at its own deadline or at the deadline of an open task, whichever is earlier. Planned dates do not count.
 - **Cards** look like on the board, without the assignee (they are all yours) and without the release. For In Progress, a card shows the column the issue is in within its project (e.g. Testing), because In Progress combines several board columns.
 - **Order**: within a project, the cards keep the order of the project's board, so you arrange them there. For In Progress, the issues closest to Done come first, following the Kanban principle "walk the board from right to left": finish work before starting new work. Within the same column, the board order applies.
 - **Editing**: click a card or a planning item to open the issue. Its fields offer the options of the issue's own project, and changes are saved to that project. My Work updates when you close the issue. Cards cannot be dragged here: change the status in the issue, or use the project's board.

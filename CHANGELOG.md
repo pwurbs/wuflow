@@ -5,6 +5,7 @@
 - After the login, wuFlow now returns to the page that was opened
 - The context menu of a card can now copy a link to the issue
 - In My Work, the project name of a lane now opens the project's board
+- In My Work, projects with issues due within the next 10 days now come before the other projects without high priority issues, and deadlines further away no longer affect the order
 - `#123` in a description or comment now links to issue 123 and shows the issue's title when you point at it, and a pasted issue link shows as `#123`
 - Hover hints are now consistent and appear right away, and in narrow windows the toolbar filters shrink instead of making the page wider than the window
 - A view or project switch now keeps the page on screen, greyed out if loading takes longer, until the new view can show its current data, so outdated content no longer flashes

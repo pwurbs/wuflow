@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { buildLanes, categoryOf } from '../my-work-order.ts';
 import { makeIssue, makeProject, makeTask } from './fixtures.ts';
 import type { MyIssue } from '../models.ts';
@@ -51,7 +51,17 @@ describe('buildLanes', () => {
   });
 });
 
+// Today is 2026-12-01: a deadline up to 2026-12-11 is near (planning horizon of 10 days).
 describe('buildLanes: lane order', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 1, 12));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('puts a project with a High issue before a bigger one without', () => {
     expect(laneNames([
       inProject(1, 'Wide', { id: 1 }),
@@ -64,10 +74,19 @@ describe('buildLanes: lane order', () => {
   it('orders projects with High issues by the nearest deadline of these, overdue first, none last', () => {
     expect(laneNames([
       inProject(1, 'No deadline', { id: 1, priority: 'High' }),
-      inProject(2, 'Later', { id: 2, priority: 'High', deadline: '2026-12-20' }),
-      inProject(3, 'Overdue', { id: 3, priority: 'High', deadline: '2026-01-05' }),
-      inProject(4, 'Sooner', { id: 4, priority: 'High', deadline: '2026-12-01' }),
+      inProject(2, 'Later', { id: 2, priority: 'High', deadline: '2026-12-09' }),
+      inProject(3, 'Overdue', { id: 3, priority: 'High', deadline: '2026-11-20' }),
+      inProject(4, 'Sooner', { id: 4, priority: 'High', deadline: '2026-12-03' }),
     ])).toEqual(['Overdue', 'Sooner', 'Later', 'No deadline']);
+  });
+
+  it('counts a High deadline after the planning horizon like none, so the number of High issues decides', () => {
+    expect(laneNames([
+      inProject(1, 'Alpha', { id: 1, priority: 'High', deadline: '2026-12-12' }),
+      inProject(2, 'Beta', { id: 2, priority: 'High' }),
+      inProject(2, 'Beta', { id: 3, priority: 'High' }),
+      inProject(3, 'Gamma', { id: 4, priority: 'High', deadline: '2026-12-11' }),
+    ])).toEqual(['Gamma', 'Beta', 'Alpha']);
   });
 
   it('takes the earliest deadline of all High issues of a project', () => {
@@ -94,12 +113,44 @@ describe('buildLanes: lane order', () => {
     ])).toEqual(['Beta', 'Alpha']);
   });
 
-  it('ignores deadlines and planned dates of Normal issues', () => {
+  it('keeps a project with a High issue above one with an overdue Normal issue', () => {
     expect(laneNames([
-      inProject(1, 'Alpha', { id: 1, deadline: '2026-01-05', planned_dates: ['2026-01-05'] }),
-      inProject(2, 'Beta', { id: 2 }),
-      inProject(2, 'Beta', { id: 3 }),
+      inProject(1, 'Alpha', { id: 1, deadline: '2026-11-01' }),
+      inProject(2, 'Beta', { id: 2, priority: 'High' }),
     ])).toEqual(['Beta', 'Alpha']);
+  });
+
+  it('orders projects without High issues by their nearest deadline before the number of cards, overdue first, after the horizon like none', () => {
+    expect(laneNames([
+      inProject(1, 'Many', { id: 1 }),
+      inProject(1, 'Many', { id: 2 }),
+      inProject(1, 'Many', { id: 3, status: 'Stage1' }),
+      inProject(2, 'Soon', { id: 4, deadline: '2026-12-05' }),
+      inProject(3, 'Overdue', { id: 5, deadline: '2026-11-20' }),
+      inProject(4, 'Far', { id: 6, deadline: '2026-12-12' }),
+    ])).toEqual(['Overdue', 'Soon', 'Many', 'Far']);
+  });
+
+  it('counts the deadline of an open task for the nearest deadline, not of a done task, a Done issue or a planned date', () => {
+    expect(laneNames([
+      inProject(1, 'Alpha', { id: 1, tasks: [makeTask({ done: false, deadline: '2026-12-05' })] }),
+      inProject(2, 'Beta', { id: 2, tasks: [makeTask({ done: true, deadline: '2026-11-20' })], planned_dates: ['2026-11-20'] }),
+      inProject(2, 'Beta', { id: 3 }),
+      inProject(2, 'Beta', { id: 4, status: 'Done', deadline: '2026-11-20' }),
+      inProject(3, 'Gamma', { id: 5, deadline: '2026-12-08' }),
+    ])).toEqual(['Alpha', 'Gamma', 'Beta']);
+  });
+
+  it('orders projects with equal High deadlines and High count by the nearest deadline of all open issues', () => {
+    expect(laneNames([
+      inProject(1, 'Alpha', { id: 1, priority: 'High' }),
+      inProject(1, 'Alpha', { id: 2, deadline: '2026-12-08' }),
+      inProject(2, 'Beta', { id: 3, priority: 'High' }),
+      inProject(2, 'Beta', { id: 4, deadline: '2026-12-03' }),
+      inProject(3, 'Gamma', { id: 5, priority: 'High' }),
+      inProject(3, 'Gamma', { id: 6 }),
+      inProject(3, 'Gamma', { id: 7 }),
+    ])).toEqual(['Beta', 'Alpha', 'Gamma']);
   });
 
   it('ignores High issues in Done', () => {
