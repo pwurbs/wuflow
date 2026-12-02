@@ -75,6 +75,27 @@ export function getTaskDeadlineStatus(task: Pick<Task, 'deadline' | 'done'>, iss
   return { late: false };
 }
 
+// The effective deadline: the earliest of the issue deadline and the deadlines of its open tasks.
+export function getEffectiveDeadlineInfo(issue: Issue) {
+  let minInfo: { date: CalendarDate; isTask: boolean } | null = issue.deadline ? { date: issue.deadline, isTask: false } : null;
+  for (const task of issue.tasks ?? []) {
+    if (!task.done && task.deadline && (!minInfo || task.deadline < minInfo.date)) {
+      minInfo = { date: task.deadline, isTask: true };
+    }
+  }
+  return minInfo;
+}
+
+export function getEffectiveDeadlineStatus(issue: Issue, info: { date: CalendarDate; isTask: boolean }): DeadlineStatus {
+  return info.isTask ? getTaskDeadlineStatus({ deadline: info.date, done: false }, issue) : getDeadlineStatus(issue);
+}
+
+// The tooltip of an effective deadline: which deadline it is and, if it is late, why.
+export function effectiveDeadlineTooltip(isTask: boolean, lateReason?: string) {
+  const source = isTask ? 'Task Deadline' : 'Deadline';
+  return lateReason ? `${source}: ${lateReason}` : source;
+}
+
 // Returns the element with this id typed as Type (default HTMLElement). A missing element or one
 // of another type throws, so a wrong id or a changed page fails loudly at the lookup instead of
 // later as a null or undefined property. For elements that may be absent, use

@@ -1,7 +1,7 @@
 import { state, isFilterActive } from '../state.ts';
 import { STATUS_DONE, STATUS_ARCHIVE } from '../status-config.ts';
 import { updateIssue } from '../api.ts';
-import { showNotification, byId, bySelector, errorMessage, containsTarget, getDeadlineStatus, getTaskDeadlineStatus, todayISO, addDaysISO, formatISODate } from '../utils.ts';
+import { showNotification, byId, bySelector, errorMessage, containsTarget, getEffectiveDeadlineInfo, getEffectiveDeadlineStatus, effectiveDeadlineTooltip, todayISO, addDaysISO, formatISODate } from '../utils.ts';
 import { getDraggedCard, setDraggedCard } from '../drag.ts';
 import { userCan, ACTION_UPDATE_ISSUE } from '../permissions.ts';
 import { filterIssues } from '../filters.ts';
@@ -16,17 +16,6 @@ export function setupPlanningPanel(refreshApp?: RefreshApp, openModal?: OpenModa
   if (refreshApp) refreshAppCallback = refreshApp;
   if (openModal) openModalCallback = openModal;
   if (rerenderActiveView) rerenderActiveViewCallback = rerenderActiveView;
-}
-
-// The earliest of the issue deadline and the deadlines of its open tasks.
-export function getEffectiveDeadlineInfo(issue: Issue) {
-  let minInfo: { date: CalendarDate; isTask: boolean } | null = issue.deadline ? { date: issue.deadline, isTask: false } : null;
-  for (const task of issue.tasks ?? []) {
-    if (!task.done && task.deadline && (!minInfo || task.deadline < minInfo.date)) {
-      minInfo = { date: task.deadline, isTask: true };
-    }
-  }
-  return minInfo;
 }
 
 // The planning horizon: the planning shows this many days, and a deadline up to its end counts
@@ -216,19 +205,16 @@ export function createDeadlineBadge(issue: Issue, specificDateStr?: CalendarDate
 
   const d = effectiveInfo.date;
 
-  const status = effectiveInfo.isTask
-    ? getTaskDeadlineStatus({ deadline: d, done: false }, issue)
-    : getDeadlineStatus(issue);
+  const status = getEffectiveDeadlineStatus(issue, effectiveInfo);
   const plannedLate = isPlannedLate(issue, d, specificDateStr);
-  const isWarning = status.late || plannedLate;
-  let tooltip = effectiveInfo.isTask ? 'Task Deadline' : 'Deadline';
-  if (plannedLate) tooltip = 'Planned late!';
-  else if (status.late) tooltip = status.reason;
+  let lateReason: string | undefined;
+  if (plannedLate) lateReason = 'Planned late!';
+  else if (status.late) lateReason = status.reason;
 
   const badge = document.createElement('span');
-  badge.className = `planning-item-deadline ${isWarning ? 'overdue' : ''}`;
+  badge.className = `planning-item-deadline ${lateReason ? 'overdue' : ''}`;
   badge.textContent = formatISODate(d, { month: 'short', day: 'numeric' });
-  badge.dataset.tooltip = tooltip;
+  badge.dataset.tooltip = effectiveDeadlineTooltip(effectiveInfo.isTask, lateReason);
   return badge;
 }
 

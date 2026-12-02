@@ -381,8 +381,8 @@ export async function createReleaseViaAPI(
 }
 
 /** Creates a task of the given issue via API. */
-export async function createTaskViaAPI(request: APIRequestContext, issueId: number, title: string): Promise<void> {
-  const res = await request.post(`/api/issues/${issueId}/tasks`, { data: { title } });
+export async function createTaskViaAPI(request: APIRequestContext, issueId: number, title: string, deadline?: string): Promise<void> {
+  const res = await request.post(`/api/issues/${issueId}/tasks`, { data: { title, deadline } });
   expect(res.status()).toBe(201);
 }
 

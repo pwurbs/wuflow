@@ -140,8 +140,8 @@ Deadlines can be assigned to issues and/or tasks. But **planned dates can only b
 **What else is shown here:**
 - In the **Unplanned Deadlines** box at top of the Planning Sidebar, you see all issues with a deadline that **are not planned yet**. This is a kind of warning, that you should plan these issues.
 - Unplanned issues due 10+ days away are **hidden behind an expandable item**. This shall avoid too much noise in the Unplanned Deadlines box, especially if the due dates are far in the future.
-- **Issue or Task deadlines** are shown in the planning item card. In case of multiple deadlines per issue (issue deadline and task deadline or multiple task deadlines), then only the **earliest deadline** is shown.
-- The deadline is **red-colored** when it is **overdue**, when it is **later than the release date** of the issue's release, or when the **planned date is later than the deadline**. The tooltip names the reason. Deadlines on the cards follow the same rules, except for the planned date.
+- **Issue or Task deadlines** are shown in the planning item and on the issue cards (Board, My Work, Backlog). In case of multiple deadlines per issue (its own deadline and those of its open tasks), only the **earliest deadline** is shown. Its tooltip says whether it is the issue deadline or a task deadline.
+- The deadline is **red-colored** when it is **overdue**, when it is **later than the release date** of the issue's release, or when the **planned date is later than the deadline**. The tooltip then also names the reason. Deadlines on the cards follow the same rules, except for the planned date.
 - **Planned items in the past** are shown in a dedicated box "Past Planning". You should **delete these entries or move them to another day**.
 - Issues with status **Done** remain visible in the planning sidebar but are shown **faded with a strikethrough title**, so you can still see what was accomplished without the entry cluttering your active plan. Use the red cross to remove them once you no longer need them.
 - Issues **planned 10 or more days in the future** are collected in a box "Future Planning" at the bottom of the Planning Sidebar.

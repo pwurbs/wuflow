@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, assert } from 'vitest';
-import { getEffectiveDeadlineInfo, createDeadlineBadge, renderPlanningPanel, processDroppedCard, setupPlanningPanel, buildPlanningList } from '../components/planning.ts';
+import { createDeadlineBadge, renderPlanningPanel, processDroppedCard, setupPlanningPanel, buildPlanningList } from '../components/planning.ts';
 import type { Issue, ReleaseRef } from '../models.ts';
 import * as api from '../api.ts';
 import * as utils from '../utils.ts';
@@ -10,7 +10,8 @@ vi.mock('../utils.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../utils.ts')>();
   return {
     byId: actual.byId, bySelector: actual.bySelector, errorMessage: actual.errorMessage, containsTarget: actual.containsTarget,
-    getDeadlineStatus: actual.getDeadlineStatus, getTaskDeadlineStatus: actual.getTaskDeadlineStatus, showNotification: vi.fn(),
+    getEffectiveDeadlineInfo: actual.getEffectiveDeadlineInfo, getEffectiveDeadlineStatus: actual.getEffectiveDeadlineStatus,
+    effectiveDeadlineTooltip: actual.effectiveDeadlineTooltip, showNotification: vi.fn(),
     todayISO: actual.todayISO, addDaysISO: actual.addDaysISO, formatISODate: actual.formatISODate,
   };
 });
@@ -56,49 +57,6 @@ describe('planning.ts', () => {
     document.body.innerHTML = '';
   });
 
-  describe('getEffectiveDeadlineInfo', () => {
-    it('returns null if no deadline in issue or tasks', () => {
-      const issue = makeIssue({ id: 1, tasks: [] });
-      expect(getEffectiveDeadlineInfo(issue)).toBeNull();
-    });
-
-    it('returns issue deadline if no tasks', () => {
-      const issue = makeIssue({ id: 1, deadline: '2023-10-15', tasks: [] });
-      expect(getEffectiveDeadlineInfo(issue)).toEqual({ date: '2023-10-15', isTask: false });
-    });
-
-    it('returns task deadline if issue has no deadline', () => {
-      const issue = makeIssue({
-        id: 1,
-        tasks: [makeTask({ id: 1, deadline: '2023-10-12', done: false })]
-      });
-      expect(getEffectiveDeadlineInfo(issue)).toEqual({ date: '2023-10-12', isTask: true });
-    });
-
-    it('returns earliest deadline between issue and tasks', () => {
-      const issue = makeIssue({
-        id: 1,
-        deadline: '2023-10-20',
-        tasks: [
-          makeTask({ id: 1, deadline: '2023-10-25', done: false }), // Later
-          makeTask({ id: 2, deadline: '2023-10-18', done: false })  // Earliest
-        ]
-      });
-      expect(getEffectiveDeadlineInfo(issue)).toEqual({ date: '2023-10-18', isTask: true });
-    });
-
-    it('ignores done tasks', () => {
-      const issue = makeIssue({
-        id: 1,
-        deadline: '2023-10-20',
-        tasks: [
-          makeTask({ id: 1, deadline: '2023-10-10', done: true }) // Overdue but done
-        ]
-      });
-      expect(getEffectiveDeadlineInfo(issue)).toEqual({ date: '2023-10-20', isTask: false });
-    });
-  });
-
   describe('createDeadlineBadge', () => {
     it('returns null if no effective deadline', () => {
       const issue = makeIssue({ id: 1 });
@@ -122,7 +80,7 @@ describe('planning.ts', () => {
       assert(badge);
 
       expect(badge.textContent).toBe('Oct 5');
-      expect(badge.dataset.tooltip).toBe('Overdue!');
+      expect(badge.dataset.tooltip).toBe('Deadline: Overdue!');
       expect(badge.classList.contains('overdue')).toBe(true);
     });
 
@@ -148,7 +106,7 @@ describe('planning.ts', () => {
 
       expect(badge.textContent).toBe('Oct 12');
       expect(badge.classList.contains('overdue')).toBe(true);
-      expect(badge.dataset.tooltip).toBe('Planned late!');
+      expect(badge.dataset.tooltip).toBe('Deadline: Planned late!');
     });
 
     it('uses latest planned date for late warning if no specific date provided', () => {
@@ -162,7 +120,7 @@ describe('planning.ts', () => {
       assert(badge);
 
       expect(badge.classList.contains('overdue')).toBe(true);
-      expect(badge.dataset.tooltip).toBe('Planned late!');
+      expect(badge.dataset.tooltip).toBe('Deadline: Planned late!');
     });
 
     // Same rules as the deadline on the card (getDeadlineStatus / getTaskDeadlineStatus).
@@ -173,7 +131,7 @@ describe('planning.ts', () => {
       assert(badge);
 
       expect(badge.classList.contains('overdue')).toBe(true);
-      expect(badge.dataset.tooltip).toBe('Past release date!');
+      expect(badge.dataset.tooltip).toBe('Deadline: Past release date!');
     });
 
     it('warns if a task deadline without issue deadline is after the release date', () => {
@@ -186,7 +144,7 @@ describe('planning.ts', () => {
       assert(badge);
 
       expect(badge.classList.contains('overdue')).toBe(true);
-      expect(badge.dataset.tooltip).toBe('Past release date!');
+      expect(badge.dataset.tooltip).toBe('Task Deadline: Past release date!');
     });
 
     it('keeps a deadline before the release date unmarked', () => {
@@ -205,7 +163,7 @@ describe('planning.ts', () => {
 
     it('a deadline today is not overdue, one yesterday is', () => {
       expect(createDeadlineBadge(makeIssue({ id: 1, deadline: '2023-10-10' }))?.dataset.tooltip).toBe('Deadline');
-      expect(createDeadlineBadge(makeIssue({ id: 2, deadline: '2023-10-09' }))?.dataset.tooltip).toBe('Overdue!');
+      expect(createDeadlineBadge(makeIssue({ id: 2, deadline: '2023-10-09' }))?.dataset.tooltip).toBe('Deadline: Overdue!');
     });
 
     it('shows the badge with the deadline day itself', () => {
@@ -215,7 +173,7 @@ describe('planning.ts', () => {
     it('marks a plan one day after the deadline as late, not one on the deadline', () => {
       const issue = makeIssue({ id: 1, deadline: '2023-10-12', planned_dates: ['2023-10-12', '2023-10-13'] });
       expect(createDeadlineBadge(issue, '2023-10-12')?.dataset.tooltip).toBe('Deadline');
-      expect(createDeadlineBadge(issue, '2023-10-13')?.dataset.tooltip).toBe('Planned late!');
+      expect(createDeadlineBadge(issue, '2023-10-13')?.dataset.tooltip).toBe('Deadline: Planned late!');
     });
 
     it('puts plans up to day 9 in their day column, from day 10 in Future, before today in Past', () => {

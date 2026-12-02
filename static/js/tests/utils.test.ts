@@ -5,7 +5,7 @@ import {
   errorMessage, showNotification, showConfirm,
   updateDateInputStyle, initCharCounter,
   getUnusedColor,
-  getDeadlineStatus, getTaskDeadlineStatus,
+  getDeadlineStatus, getTaskDeadlineStatus, getEffectiveDeadlineInfo,
   promptAdminPasswordConfirmation,
   guardSubmit, onGuardedSubmit, confirmDiscard, markBusy,
   isErrorToastShown, showLoadFailure, setAriaDisabled, containsTarget, sortByName,
@@ -103,6 +103,49 @@ describe('getTaskDeadlineStatus', () => {
   it('returns not-late for a task deadline within bounds', () => {
     const res = getTaskDeadlineStatus(makeTask({ deadline: '2999-06-01' }), makeIssue({ deadline: '2999-12-31' }));
     expect(res.late).toBe(false);
+  });
+});
+
+describe('getEffectiveDeadlineInfo', () => {
+  it('returns null if no deadline in issue or tasks', () => {
+    const issue = makeIssue({ id: 1, tasks: [] });
+    expect(getEffectiveDeadlineInfo(issue)).toBeNull();
+  });
+
+  it('returns issue deadline if no tasks', () => {
+    const issue = makeIssue({ id: 1, deadline: '2023-10-15', tasks: [] });
+    expect(getEffectiveDeadlineInfo(issue)).toEqual({ date: '2023-10-15', isTask: false });
+  });
+
+  it('returns task deadline if issue has no deadline', () => {
+    const issue = makeIssue({
+      id: 1,
+      tasks: [makeTask({ id: 1, deadline: '2023-10-12', done: false })]
+    });
+    expect(getEffectiveDeadlineInfo(issue)).toEqual({ date: '2023-10-12', isTask: true });
+  });
+
+  it('returns earliest deadline between issue and tasks', () => {
+    const issue = makeIssue({
+      id: 1,
+      deadline: '2023-10-20',
+      tasks: [
+        makeTask({ id: 1, deadline: '2023-10-25', done: false }), // Later
+        makeTask({ id: 2, deadline: '2023-10-18', done: false })  // Earliest
+      ]
+    });
+    expect(getEffectiveDeadlineInfo(issue)).toEqual({ date: '2023-10-18', isTask: true });
+  });
+
+  it('ignores done tasks', () => {
+    const issue = makeIssue({
+      id: 1,
+      deadline: '2023-10-20',
+      tasks: [
+        makeTask({ id: 1, deadline: '2023-10-10', done: true }) // Overdue but done
+      ]
+    });
+    expect(getEffectiveDeadlineInfo(issue)).toEqual({ date: '2023-10-20', isTask: false });
   });
 });
 

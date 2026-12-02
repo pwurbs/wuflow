@@ -38,7 +38,7 @@ test.describe('Backlog View', () => {
     const row = page.locator('#backlog-view .card', { hasText: 'Top row' });
     await expectQuickTooltip(page, row.locator('.board-task-info'), /Task 1[\s\S]*Task 6/);
     await expect(page.locator('#quick-tooltip')).toBeInViewport({ ratio: 1 });
-    await expectQuickTooltip(page, row.locator('.backlog-card-deadline'), 'Overdue!');
+    await expectQuickTooltip(page, row.locator('.backlog-card-deadline'), 'Deadline: Overdue!');
   });
 
   test('create issue with Open status appears in Backlog', async ({ page }) => {

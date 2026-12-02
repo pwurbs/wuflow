@@ -13,8 +13,19 @@ test.describe('Board Functionality', () => {
     await page.reload();
 
     const card = page.locator('.board .card', { hasText: title });
-    await expectQuickTooltip(page, card.locator('.board-card-deadline'), 'Overdue!');
+    await expectQuickTooltip(page, card.locator('.board-card-deadline'), 'Deadline: Overdue!');
     await expectQuickTooltip(page, card.locator('.board-task-info'), /First open task[\s\S]*Second open task/);
+  });
+
+  test('a card without issue deadline shows the deadline of its open task', async ({ page }) => {
+    const title = `TaskDeadlineCard_${Date.now()}`;
+    const id = await createIssueViaAPI(page.request, 1, title, { status: 'Todo' });
+    await createTaskViaAPI(page.request, id, 'Late task', '2020-01-01');
+    await page.reload();
+
+    const deadline = page.locator('.board .card', { hasText: title }).locator('.board-card-deadline');
+    await expect(deadline).toHaveClass(/overdue/);
+    await expectQuickTooltip(page, deadline, 'Task Deadline: Overdue!');
   });
 
   test('board displays all four columns', async ({ page }) => {

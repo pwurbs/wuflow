@@ -409,7 +409,7 @@ test.describe('Planning Panel', () => {
     // Late is shown by the overdue class (red), not by an emoji
     await expect(badge).toHaveClass(/overdue/);
     await expect(badge).not.toContainText(/⚠|⏰/u);
-    await expectQuickTooltip(page, badge, 'Planned late!');
+    await expectQuickTooltip(page, badge, 'Deadline: Planned late!');
   });
 
   test('planned issue shows task deadline badge', async ({ page }) => {
@@ -540,7 +540,7 @@ test.describe('Planning Panel', () => {
 
     const lateBadge = tomorrowItem.locator('.planning-item-deadline');
     await expect(lateBadge).toBeVisible();
-    await expectQuickTooltip(page, lateBadge, 'Planned late!');
+    await expectQuickTooltip(page, lateBadge, 'Deadline: Planned late!');
     await expect(lateBadge).toHaveClass(/overdue/);
   });
 

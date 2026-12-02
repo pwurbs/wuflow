@@ -2,7 +2,8 @@
 // within a cell. No DOM, so it is unit-tested on its own (like filters.ts).
 import { STATUS_TODO, STATUS_DONE, IN_PROGRESS_STATUSES } from './status-config.ts';
 import { PRIORITY_HIGH } from './domain-constants.ts';
-import { getEffectiveDeadlineInfo, isNearDeadline } from './components/planning.ts';
+import { isNearDeadline } from './components/planning.ts';
+import { getEffectiveDeadlineInfo } from './utils.ts';
 import type { IssueStatus } from './status-config.ts';
 import type { CalendarDate, MyIssue } from './models.ts';
 

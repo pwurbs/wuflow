@@ -1,5 +1,6 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, assert } from 'vitest';
 import { createCardElement } from '../components/card.ts';
+import type { Issue, ReleaseRef } from '../models.ts';
 import { makeIssue, makeRelease, makeTask, makeUserRef } from './fixtures.ts';
 import { bySelector } from '../utils.ts';
 
@@ -53,8 +54,50 @@ describe('createCardElement', () => {
     ['backlog row', false, '.backlog-card-deadline'],
   ])('%s shows the deadline day itself, not the day before', (_, isBoard, selector) => {
     const card = createCardElement(issue, isBoard);
-    expect(bySelector(card, selector).textContent).toBe(new Date(2030, 4, 10).toLocaleDateString(navigator.language, { month: 'numeric', day: 'numeric', year: 'numeric' }));
+    // The open task's deadline: the earliest one.
+    expect(bySelector(card, selector).textContent).toBe(new Date(2030, 4, 9).toLocaleDateString(navigator.language, { month: 'numeric', day: 'numeric', year: 'numeric' }));
     expect(bySelector(taskList(card), '.tooltip-deadline').textContent).toBe(new Date(2030, 4, 9).toLocaleDateString(navigator.language, { month: 'numeric', day: 'numeric' }));
+  });
+});
+
+// The card shows the effective deadline: the earliest of the issue deadline and its open tasks' deadlines.
+describe.each([
+  ['board card', true, '.board-card-deadline'],
+  ['backlog row', false, '.backlog-card-deadline'],
+])('%s deadline', (_, isBoard, selector) => {
+  const deadlineOf = (overrides: Partial<Issue>) => createCardElement(makeIssue({ id: 9, ...overrides }), isBoard).querySelector<HTMLElement>(selector);
+  const day = (y: number, m: number, d: number) => new Date(y, m - 1, d).toLocaleDateString(navigator.language, { month: 'numeric', day: 'numeric', year: 'numeric' });
+
+  it('shows a task deadline when the issue has none', () => {
+    const el = deadlineOf({ tasks: [makeTask({ deadline: '2030-05-09' })] });
+    assert(el);
+    expect(el.textContent).toBe(day(2030, 5, 9));
+    expect(el.dataset.tooltip).toBe('Task Deadline');
+    expect(el.classList.contains('overdue')).toBe(false);
+  });
+
+  it('names an issue deadline in the tooltip also when it is not late', () => {
+    expect(deadlineOf({ deadline: '2030-05-10' })?.dataset.tooltip).toBe('Deadline');
+  });
+
+  it('ignores the deadline of a done task', () => {
+    expect(deadlineOf({ deadline: '2030-05-10', tasks: [makeTask({ deadline: '2030-05-01', done: true })] })?.textContent).toBe(day(2030, 5, 10));
+    expect(deadlineOf({ tasks: [makeTask({ deadline: '2030-05-01', done: true })] })).toBeNull();
+  });
+
+  it('marks an overdue task deadline and names it with the reason', () => {
+    const el = deadlineOf({ deadline: '2030-05-10', tasks: [makeTask({ deadline: '2000-01-01' })] });
+    assert(el);
+    expect(el.classList.contains('overdue')).toBe(true);
+    expect(el.dataset.tooltip).toBe('Task Deadline: Overdue!');
+  });
+
+  it('marks an issue deadline after the release date and names it with the reason', () => {
+    const release: ReleaseRef = { id: 1, name: 'R1', status: 'open', release_date: '2030-05-01' };
+    const el = deadlineOf({ deadline: '2030-05-10', release });
+    assert(el);
+    expect(el.classList.contains('overdue')).toBe(true);
+    expect(el.dataset.tooltip).toBe('Deadline: Past release date!');
   });
 });
 

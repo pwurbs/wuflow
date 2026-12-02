@@ -1,4 +1,4 @@
-import { escapeHtml, showNotification, getUserInitials, getDeadlineStatus, formatISODate } from '../utils.ts';
+import { escapeHtml, showNotification, getUserInitials, getEffectiveDeadlineInfo, getEffectiveDeadlineStatus, effectiveDeadlineTooltip, formatISODate } from '../utils.ts';
 import { COLOR_REGEX } from '../validation-config.ts';
 import { PRIORITY_HIGH } from '../domain-constants.ts';
 import { STATUS_ARCHIVE } from '../status-config.ts';
@@ -147,11 +147,18 @@ async function copyToClipboard(text: string, successMessage: string) {
   }
 }
 
+// The effective deadline with a quick tooltip that names it and, if it is late, why.
+function deadlineHTML(issue: Issue, tag: 'div' | 'span', className: string) {
+  const info = getEffectiveDeadlineInfo(issue);
+  if (!info) return '';
+  const status = getEffectiveDeadlineStatus(issue, info);
+  const tooltip = effectiveDeadlineTooltip(info.isTask, status.late ? status.reason : undefined);
+  const date = formatISODate(info.date, { month: 'numeric', day: 'numeric', year: 'numeric' });
+  return `<${tag} class="${className}${status.late ? ' overdue' : ''}" data-tooltip="${tooltip}">${date}</${tag}>`;
+}
+
 function getBoardCardHTML(issue: Issue, openTasks: number, options: CardOptions) {
   const labelColor = issue.label && COLOR_REGEX.test(issue.label.color) ? issue.label.color : '#808080';
-  const deadlineStatus = getDeadlineStatus(issue);
-  const deadlineClass = deadlineStatus.late ? ' overdue' : '';
-  const deadlineTooltip = deadlineStatus.late ? ` data-tooltip="${deadlineStatus.reason}"` : '';
   const stageChip = options.stageName ? `<span class="release-chip stage-chip" title="Status: ${escapeHtml(options.stageName)}">${escapeHtml(options.stageName)}</span>` : '';
   const releaseSlot = options.showRelease === false ? stageChip : getReleaseChipHTML(issue.release);
 
@@ -167,7 +174,7 @@ function getBoardCardHTML(issue: Issue, openTasks: number, options: CardOptions)
                   ${options.showAssignee === false ? '' : getAssigneeBadgeHTML(issue)}
                 </div>
                 <div class="board-card-meta-right">
-                    ${issue.deadline ? `<div class="board-card-deadline${deadlineClass}"${deadlineTooltip}>${formatISODate(issue.deadline, { month: 'numeric', day: 'numeric', year: 'numeric' })}</div>` : ''}
+                    ${deadlineHTML(issue, 'div', 'board-card-deadline')}
                     ${taskInfoHTML(issue, openTasks)}
                 </div>
             </div>
@@ -176,9 +183,6 @@ function getBoardCardHTML(issue: Issue, openTasks: number, options: CardOptions)
 
 function getBacklogCardHTML(issue: Issue, openTasks: number, totalTasks: number) {
   const labelColor = issue.label && COLOR_REGEX.test(issue.label.color) ? issue.label.color : '#808080';
-  const deadlineStatus = getDeadlineStatus(issue);
-  const deadlineClass = deadlineStatus.late ? ' overdue' : '';
-  const deadlineTooltip = deadlineStatus.late ? ` data-tooltip="${deadlineStatus.reason}"` : '';
 
   return `
     <div class="backlog-card-left">
@@ -189,7 +193,7 @@ function getBacklogCardHTML(issue: Issue, openTasks: number, totalTasks: number)
     <div class="backlog-card-spacer"></div>
     <div class="backlog-card-right">
         ${issue.label ? `<span class="label-chip" title="${escapeHtml(issue.label.name)}" style="background-color: ${labelColor}20; color: ${labelColor}; border: 1px solid ${labelColor};">${escapeHtml(issue.label.name)}</span>` : ''}
-        ${issue.deadline ? `<span class="backlog-card-deadline${deadlineClass}"${deadlineTooltip}>${formatISODate(issue.deadline, { month: 'numeric', day: 'numeric', year: 'numeric' })}</span>` : ''}
+        ${deadlineHTML(issue, 'span', 'backlog-card-deadline')}
         ${totalTasks > 0 ? taskInfoHTML(issue, openTasks) : ''}
         ${getReleaseChipHTML(issue.release)}
     </div>
