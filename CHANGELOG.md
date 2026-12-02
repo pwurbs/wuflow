@@ -6,7 +6,7 @@
 - The context menu of a card can now copy a link to the issue
 - In My Work, the project name of a lane now opens the project's board
 - In My Work, projects with issues due within the next 10 days now come before the other projects without high priority issues, and deadlines further away no longer affect the order
-- Cards on the board, in My Work and in the backlog now show the earliest deadline of the issue and its open tasks, and the hover hint of a deadline, also in the planning sidebar, says whether it belongs to the issue or a task
+- Cards on the board, in My Work and in the backlog now show the earliest deadline of the issue and its open tasks, the hover hint of a deadline, also in the planning sidebar, says whether it belongs to the issue or a task, and the task list of a card shows late task deadlines in red
 - `#123` in a description or comment now links to issue 123 and shows the issue's title when you point at it, and a pasted issue link shows as `#123`
 - Hover hints are now consistent and appear right away, and in narrow windows the toolbar filters shrink instead of making the page wider than the window
 - A view or project switch now keeps the page on screen, greyed out if loading takes longer, until the new view can show its current data, so outdated content no longer flashes

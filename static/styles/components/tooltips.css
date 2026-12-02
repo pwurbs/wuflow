@@ -57,3 +57,7 @@
   color: var(--muted-text);
   white-space: nowrap;
 }
+
+.task-list-tooltip .tooltip-deadline.overdue {
+  color: var(--danger-text);
+}

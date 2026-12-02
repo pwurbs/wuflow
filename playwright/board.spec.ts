@@ -23,9 +23,13 @@ test.describe('Board Functionality', () => {
     await createTaskViaAPI(page.request, id, 'Late task', '2020-01-01');
     await page.reload();
 
-    const deadline = page.locator('.board .card', { hasText: title }).locator('.board-card-deadline');
+    const card = page.locator('.board .card', { hasText: title });
+    const deadline = card.locator('.board-card-deadline');
     await expect(deadline).toHaveClass(/overdue/);
     await expectQuickTooltip(page, deadline, 'Task Deadline: Overdue!');
+    // The task list in the tooltip of the task count shows the same deadline red
+    await expectQuickTooltip(page, card.locator('.board-task-info'), /Late task/);
+    await expect(page.locator('#quick-tooltip .tooltip-deadline')).toHaveCSS('color', 'rgb(248, 113, 113)');
   });
 
   test('board displays all four columns', async ({ page }) => {

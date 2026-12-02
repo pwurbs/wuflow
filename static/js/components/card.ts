@@ -1,4 +1,4 @@
-import { escapeHtml, showNotification, getUserInitials, getEffectiveDeadlineInfo, getEffectiveDeadlineStatus, effectiveDeadlineTooltip, formatISODate } from '../utils.ts';
+import { escapeHtml, showNotification, getUserInitials, getEffectiveDeadlineInfo, getEffectiveDeadlineStatus, getTaskDeadlineStatus, effectiveDeadlineTooltip, formatISODate } from '../utils.ts';
 import { COLOR_REGEX } from '../validation-config.ts';
 import { PRIORITY_HIGH } from '../domain-constants.ts';
 import { STATUS_ARCHIVE } from '../status-config.ts';
@@ -6,7 +6,7 @@ import { setDraggedCard, setDraggedCardOrigin } from '../drag.ts';
 import { showCardContextMenu } from '../context-menu.ts';
 import { issuePath } from '../routes.ts';
 import type { ContextMenuItem } from '../context-menu.ts';
-import type { Issue, ReleaseRef } from '../models.ts';
+import type { Issue, ReleaseRef, Task } from '../models.ts';
 import type { OpenModal } from '../list-utils.ts';
 
 export interface CardCallbacks {
@@ -200,13 +200,19 @@ function getBacklogCardHTML(issue: Issue, openTasks: number, totalTasks: number)
   `;
 }
 
-// Number of open tasks. Their list is the quick tooltip (components/tooltip.ts), as a <template>.
+// Number of open tasks. Their list is the quick tooltip (components/tooltip.ts), as a <template>,
+// with late deadlines marked as in the issue dialog.
 function taskInfoHTML(issue: Issue, openTasks: number) {
+  const deadlineHTML = (t: Task) => {
+    if (!t.deadline) return '';
+    const late = getTaskDeadlineStatus(t, issue).late ? ' overdue' : '';
+    return `<span class="tooltip-deadline${late}">${formatISODate(t.deadline, { month: 'numeric', day: 'numeric' })}</span>`;
+  };
   const items = (issue.tasks ?? []).filter(t => !t.done).map(t => `
         <li>
             <span class="tooltip-icon" aria-hidden="true"></span>
             <span class="tooltip-title">${escapeHtml(t.title)}</span>
-            ${t.deadline ? `<span class="tooltip-deadline">${formatISODate(t.deadline, { month: 'numeric', day: 'numeric' })}</span>` : ''}
+            ${deadlineHTML(t)}
         </li>`).join('');
   const tooltip = items ? `<template><ul class="task-list-tooltip">${items}</ul></template>` : '';
   return `

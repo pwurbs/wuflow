@@ -42,6 +42,20 @@ describe('createCardElement', () => {
     expect([...taskList(card).querySelectorAll('.tooltip-title')].map(t => t.textContent)).toEqual(['Open task']);
   });
 
+  it('marks late task deadlines in the quick tooltip of the task count, as the issue dialog does', () => {
+    const lateTasks = makeIssue({
+      id: 10,
+      deadline: '2030-05-10',
+      tasks: [
+        makeTask({ id: 1, title: 'In time', deadline: '2030-05-09' }),
+        makeTask({ id: 2, title: 'Overdue', deadline: '2000-01-01' }),
+        makeTask({ id: 3, title: 'After issue deadline', deadline: '2030-05-11' }),
+      ],
+    });
+    const deadlines = [...taskList(createCardElement(lateTasks, true)).querySelectorAll('.tooltip-deadline')];
+    expect(deadlines.map(d => d.classList.contains('overdue'))).toEqual([false, true, true]);
+  });
+
   it('board card without open tasks has no tooltip at the task count', () => {
     const allDone = makeIssue({ ...issue, tasks: [makeTask({ id: 2, title: 'Done task', done: true })] });
     const info = bySelector(createCardElement(allDone, true), '.board-task-info');
