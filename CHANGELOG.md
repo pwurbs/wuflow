@@ -13,7 +13,7 @@
 - Breaking: the API now addresses a single issue and its tasks, comments and history under `/api/issues/{id}`, without the project, so an issue keeps its address when it moves to another project. Scripts that call `/api/projects/{id}/issues/{id}…` must switch to the new paths
 - Breaking: users, labels and releases embedded in API responses now contain only their filled fields. Scripts that need more must load the full object
 - Bumped marked to 18.4.0
-- Bumped Go package dependency jwt/v5
+- Bumped Go package dependency jwt/v5 to 5.4.0
 
 # 1.5.1
 

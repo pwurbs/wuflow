@@ -1,4 +1,7 @@
 
+# 1.6.0
+- Bumped app version to 1.6.0
+
 # 1.5.1
 - Bumped app version to 1.5.1
 
