@@ -1,5 +1,3 @@
-# Release Vx.y.z
-
 ## 🎉 Highlights
 
 ## ⚠️ Breaking Changes
